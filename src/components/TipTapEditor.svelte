@@ -938,8 +938,12 @@
         ]) {
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.textContent = label;
+          // The glyph is drawn by CSS from data-glyph, not written as text:
+          // text inside the editor's DOM is part of every selection across
+          // the picture, so it was highlighted and copied with it (2026-11-26).
+          btn.dataset.glyph = label;
           btn.title = title;
+          btn.setAttribute('aria-label', title);
           btn.className = 'tiptap-img-align';
           if ((node.attrs.align || 'inline') === value) btn.classList.add('is-active');
           btn.addEventListener('mousedown', event => {
@@ -1564,8 +1568,20 @@
     transition: opacity 0.15s ease;
     z-index: 2;
     line-height: 1;
+    /* The picture's controls are not writing: a selection across the picture
+       must neither highlight nor copy them. */
+    user-select: none;
+    -webkit-user-select: none;
   }
   :global(.tiptap-img-wrap:hover .tiptap-img-bar) { opacity: 1; }
+  :global(.tiptap-img-align::before) { content: attr(data-glyph); }
+  /* After a picture that ends a line, ProseMirror adds a stand-in picture and
+     a line break so the caret has somewhere to sit. Neither is in the note,
+     but a selection painted the break as a bar one space wide beside the
+     picture (2026-11-26). Both stay -- the caret needs them -- and the break
+     is given no width. Only the one after a picture: an empty line's break
+     sets its caret's height. */
+  :global(.ProseMirror-separator + .ProseMirror-trailingBreak) { font-size: 0; }
   :global(.tiptap-img-align) {
     all: unset;
     cursor: pointer;
@@ -1593,6 +1609,8 @@
     background: var(--editor-ink, #ffffff);
     border: 2px solid var(--editor-paper, #000000);
     cursor: nwse-resize;
+    user-select: none;
+    -webkit-user-select: none;
     opacity: 0;
     transition: opacity 0.15s ease;
   }
