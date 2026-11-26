@@ -322,10 +322,15 @@
       return;
     }
     if (event.button === 2) {
+      // The block pressed, kept for the menu: by the time the menu event
+      // comes, a press on a block's header has reached the Canvas instead of
+      // the block, which left the header with no menu (reported 2026-11-26).
+      rightPressBlockId = event.target?.closest?.('[data-block-id]')?.dataset.blockId || null;
       event.preventDefault();
       startRightClickPan(event);
     }
   }
+  let rightPressBlockId = null;
 
   // Canvas block context menu
   let canvasCtxMenu = { open: false, x: 0, y: 0 };
@@ -352,9 +357,10 @@
     hasPanned = false;
     // A right-click-drag pan just ended — don't also pop the block menu.
     if (wasPanning) return;
-    const blockEl = event.target?.closest?.('[data-block-id]');
-    if (!blockEl) return;
-    openCanvasCtxMenuForBlock(blockEl.dataset.blockId, event.clientX, event.clientY);
+    const blockId = event.target?.closest?.('[data-block-id]')?.dataset.blockId || rightPressBlockId;
+    rightPressBlockId = null;
+    if (!blockId) return;
+    openCanvasCtxMenuForBlock(blockId, event.clientX, event.clientY);
   }
 
   function onCanvasTouchStart(event) {
