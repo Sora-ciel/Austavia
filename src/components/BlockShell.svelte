@@ -304,6 +304,7 @@
   class="note {className}"
   class:focused
   class:on-page={onPage}
+  class:moving={dragging || resizing}
   bind:this={rootEl}
   data-block-id={id}
   style={frameStyle}
@@ -389,10 +390,17 @@
     outline: 2px solid transparent;
     transition: box-shadow 0.15s ease, outline 0.15s ease;
     font-family: var(--block-body-font, inherit);
-    /* Each block on a layer of its own, so moving one or typing in one does
-       not repaint its glow and the blocks around it -- what made dragging lag
-       in the Linux app (benchmark, 2026-11-17). Safe because everything that
-       floats over a block is moved to the app's root (utils/portal.js). */
+  }
+  /* A block on a layer of its own while it is moved or resized, so the move
+     does not repaint its glow and the blocks around it -- what made dragging
+     lag in the Linux app (benchmark, 2026-11-17). Only then: on its own layer
+     a block is drawn once at its normal size and stretched when the Canvas
+     is zoomed, so zooming in left the writing blurred, above all in the Linux
+     app (reported 2026-11-26, "the resolution doesn't go higher ... it's as
+     if it wasn't working as html"). Off a layer it is drawn at the zoom, sharp.
+     Safe because everything that floats over a block is moved to the app's
+     root (utils/portal.js). */
+  .note.moving {
     will-change: transform;
   }
   .note.focused {
