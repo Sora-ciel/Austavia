@@ -1090,6 +1090,14 @@ Confirmed as played back:
 
 - **Smooth first, equally on phone and PC**, even with folders of 1 GB+
   and very big files in them. Personalising never costs speed.
+- **No platform first** (Sora, 2026-11-26, answering advice to go
+  desktop-first): Windows, Linux, Android and the web are built for at
+  the same time, from the one codebase; iOS comes later (its own build, a
+  Mac, Apple's store; iPhones use austavia.app meanwhile). Proposed with
+  it: what is shared (data, sync, blocks, modes) is built once for all; a
+  cost only one platform needs (as the native writing layer was) waits
+  until it can be paid without a lasting cost to the others; speed checks
+  and section 0 run on every platform, not the one at hand.
 - **Smoothness is a rule, checked automatically**: every new mode or block
   meets the same speed bar (the benchmarks, run as checks, not on request).
 - **Typing on the PC gets the phone's treatment**: measured against a
