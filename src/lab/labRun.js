@@ -139,7 +139,7 @@ function skeleton(json) {
  * Runs one square. `target` is where the editors are mounted (visible, so
  * they can be measured); `measures` comes from measureIndents.
  */
-export async function runSquare(square, { target, measures, slow = false }) {
+export async function runSquare(square, { target, measures, slow = false, type = null }) {
   const { place, marker, expected } = square;
   const broken = [];
   const fail = (rule, found) => broken.push({ rule, found });
@@ -164,7 +164,10 @@ export async function runSquare(square, { target, measures, slow = false }) {
       fail(3, `before typing, the line already sits ${(leftBefore - leftExpectedBefore).toFixed(1)}px off where its kind puts it`);
     }
 
-    await typeInto(view, marker.typed, { slow });
+    // `type` lets something outside type it instead -- the headless runner
+    // pressing real keys, to catch where they and the text-input path differ.
+    if (type) await type(marker.typed);
+    else await typeInto(view, marker.typed, { slow });
     await frame(); await frame();
     const after = view.state.doc;
     const json = editor.getJSON();

@@ -42,7 +42,7 @@
     const list = [];
     for (const square of all) {
       const r = await runSquare(square, { target: stage, measures });
-      const entry = { place: square.place.id, marker: square.marker.id, outcome: square.expected.outcome, pass: r.pass, broken: r.broken };
+      const entry = { place: square.place.id, marker: square.marker.id, typed: square.marker.typed, outcome: square.expected.outcome, pass: r.pass, broken: r.broken };
       results[key(entry.place, entry.marker)] = entry;
       list.push(entry);
       done += 1;
@@ -61,7 +61,26 @@
   }
 
   onMount(() => {
-    window.__markdownLab = { run, get results() { return Object.values(results); } };
+    window.__markdownLab = {
+      run,
+      get results() { return Object.values(results); },
+      /**
+       * One square typed with real key presses by the headless runner: the
+       * editor is set up and focused, `ready` is set, the runner types, then
+       * calls `typed()`, and this resolves with the result.
+       */
+      async runWithKeys(placeId, markerId) {
+        measures = measures || await measureIndents(stage);
+        const square = all.find(s => s.place.id === placeId && s.marker.id === markerId);
+        const r = await runSquare(square, {
+          target: stage,
+          measures,
+          type: () => new Promise(resolve => { window.__markdownLab.typed = resolve; window.__markdownLab.ready = true; })
+        });
+        window.__markdownLab.ready = false;
+        return { place: placeId, marker: markerId, pass: r.pass, broken: r.broken };
+      }
+    };
   });
 
   const summary = r => r.broken.map(b => `${RULES[b.rule]}: ${b.found}`).join('\n');
