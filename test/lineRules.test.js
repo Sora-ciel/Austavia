@@ -142,3 +142,7 @@ test('Tab moves a list line one level in, Shift+Tab one level out; a plain line 
   assert.equal(afterTab(line({ list: 'bullet' }), { shift: true }).level, 0);
   assert.deepEqual(afterTab(plain, { shift: false }), plain);
 });
+
+test("an arrow's title cannot become code, which is a block and not a line", () => {
+  assert.deepEqual(afterMarker(line({ arrow: 'open' }), shortcutFor('``` ')), { refused: true });
+});

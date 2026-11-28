@@ -50,6 +50,8 @@ export function afterMarker(line, found, { lineHasObjects = false } = {}) {
     case 'blockquote':
       return set({ kind: 'quote' });
     case 'codeBlock':
+      // Code is one block holding lines of its own; an arrow's title is a line.
+      if (line.arrow !== 'none') return refused;
       return set({ kind: 'code' });
     case 'details':
       if (line.arrow !== 'none' || lineHasObjects) return refused;
