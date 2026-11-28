@@ -41,7 +41,7 @@ const textsOf = node => [...node.childNodes].flatMap(child => (child.nodeType ==
 const wordsOf = doc => doc.textBetween(0, doc.content.size, ' ', ' ').replace(/\s+/g, ' ').trim();
 
 export async function runLineChecks(target) {
-  const problems = { openQuietly: [], todayReadsIt: [], declinedUnchanged: [], arrivesDeclined: [], paste: [], undo: [], keys: [], split: [], undoDeclined: [], futureForm: [] };
+  const problems = { openQuietly: [], todayReadsIt: [], declinedUnchanged: [], arrivesDeclined: [], paste: [], undo: [], keys: [], split: [], undoDeclined: [], futureForm: [], looks: [] };
   const names = Object.keys(fixtures.notes);
 
   for (const name of names) {
@@ -120,6 +120,26 @@ export async function runLineChecks(target) {
   }
 
   problems.keys = await runKeyChecks(target);
+
+  // Asked by Sora, 2026-11-28: an arrow's title is not bold by itself --
+  // "we don't want to make something that doesn't aim to change the size or
+  // boldness do it by itself", bold and size are the writer's to set. So a
+  // plain arrow title is drawn exactly as the plain line under it.
+  {
+    const content = [
+      { type: 'line', attrs: { kind: 'plain', list: 'none', level: 0, checked: false, start: null, arrow: 'open' }, content: [{ type: 'text', text: 'Title' }] },
+      { type: 'line', attrs: { kind: 'plain', list: 'none', level: 1, checked: false, start: null, arrow: 'none' }, content: [{ type: 'text', text: 'Inside' }] }
+    ];
+    const m = await mountEditor(target, storedFromLines({ type: 'doc', content }), { lines: true });
+    await wait(100);
+    const [title, inside] = [...m.editor.view.dom.querySelectorAll(':scope > .line > .line-text')].map(el => getComputedStyle(el));
+    if (!title || !inside) problems.looks.push('the arrow did not open as lines');
+    else if (title.fontWeight !== inside.fontWeight || title.fontSize !== inside.fontSize) {
+      problems.looks.push(`an arrow's title is ${title.fontSize}/${title.fontWeight}, a plain line ${inside.fontSize}/${inside.fontWeight}`);
+    }
+    m.destroy();
+    target.replaceChildren();
+  }
 
   // Page mode's "/" cuts the writing in two, as stored HTML (the final
   // review, 2026-11-28: it wrote the line editor's own view markup).

@@ -59,8 +59,9 @@
 }
 .tiptap-inner .line-arrow.is-open::before { transform: rotate(90deg); }
 .tiptap-inner .line-arrow:hover { opacity: 1; }
-/* An arrow's title is bold, as today's was -- on the line, so its mark is too. */
-.tiptap-inner .line:not([data-arrow='none']):is([data-kind='plain'], [data-kind='quote']) { font-weight: 600; }
+/* An arrow's title is written as any other line is: an arrow folds lines
+   away, it does not make its title bold -- bold and size are the writer's to
+   set, with the marks and headings (Sora, 2026-11-28). */
 
 /* A closed arrow folds away the deeper lines after it. */
 .tiptap-inner .line-folded { display: none; }
