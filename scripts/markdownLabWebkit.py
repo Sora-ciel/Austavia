@@ -5,7 +5,8 @@
 
 Opens ?lab=markdown in a WebKitGTK window (via PyGObject, WebKit2 4.1) against
 a running dev server, runs every square and prints the red ones; exits 1 if
-any. Added 2026-11-27: the lab was green in Chromium while Sora's Linux app
+any. Then the line editor's checks (marks at their line's size, a
+1000-line note's time). Added 2026-11-27: the lab was green in Chromium while Sora's Linux app
 showed a lot of red -- 187 squares crashed with "Applying a mismatched
 transaction", because TipTap focuses at once in WebKit and a frame later in
 Chromium. A lab that runs in one engine only tests that one.
@@ -24,7 +25,8 @@ RUN = """
 for (let i = 0; i < 120 && !window.__markdownLab; i++) await new Promise(r => setTimeout(r, 500));
 if (!window.__markdownLab) return { error: 'the lab did not open' };
 const list = await window.__markdownLab.run();
-return { list };
+const lines = window.__markdownLab.lines ? await window.__markdownLab.lines.check() : null;
+return { list, lines };
 """
 data = tempfile.mkdtemp(prefix='markdown-lab-webkit-')
 manager = WebKit2.WebsiteDataManager(base_data_directory=data + '/data', base_cache_directory=data + '/cache')
@@ -49,7 +51,16 @@ def finished(obj, res):
         for r in reds:
             for b in r['broken']:
                 print(f"  {r['place']} · {r['marker']} · rule {b['rule']} ({rules.get(b['rule'], '?')}): {b['found'][:300]}")
-        result['code'] = 1 if reds else 0
+        lines = out.get('lines')
+        broken = []
+        if lines:
+            sizes, time = lines['sizes'], lines['time']
+            broken = sizes['broken']
+            print(f"lines: {sizes['marks'] - len(broken)} of {sizes['marks']} marks at their line's size")
+            for b in broken:
+                print(f"  {b}")
+            print(f"  {time['lines']} lines: converted in {time['convert']} ms, opened in {time['open']} ms, drawn in {time['firstFrame']} ms")
+        result['code'] = 1 if reds or broken else 0
     Gtk.main_quit()
 
 def run():
@@ -69,5 +80,10 @@ view.connect('load-changed', loaded)
 GLib.timeout_add(600000, give_up)
 view.load_uri(f'{base}/?lab=markdown')
 Gtk.main()
+# Closed before the folder goes: tearing WebKit down at exit with a page
+# still open crashed the process after the results were out.
+window.destroy()
+while Gtk.events_pending():
+    Gtk.main_iteration()
 shutil.rmtree(data, ignore_errors=True)
 sys.exit(result['code'])

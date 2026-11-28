@@ -1,0 +1,95 @@
+/*
+ * How a line is drawn (the line model, 2026-11-28). Everything a line shows
+ * is drawn inside the line, in its own font, so a numbered heading's number
+ * is the heading's size (rule 5); every colour is the writing's own
+ * (currentColor), as CLAUDE.md asks of anything new. Sizes and spacing follow
+ * today's editor (TipTapEditor.svelte's styles), so a note looks the same.
+ */
+
+.tiptap-inner .line {
+  --line-indent: 1.4em;
+  display: flex;
+  align-items: baseline;
+  position: relative;
+  margin: 0;
+  padding-left: calc(var(--line-level, 0) * var(--line-indent));
+}
+
+.tiptap-inner .line > .line-text {
+  flex: 1;
+  min-width: 0;
+  min-height: 1lh;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The mark: an arrow and a list's mark, side by side, before the writing. */
+.tiptap-inner .line > .line-mark {
+  display: none;
+  flex: none;
+  align-items: baseline;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tiptap-inner .line:is([data-list='bullet'], [data-list='numbered'], [data-list='checkbox'], [data-list='continues']) > .line-mark,
+.tiptap-inner .line:not([data-arrow='none']) > .line-mark {
+  display: inline-flex;
+  min-width: var(--line-indent);
+}
+.tiptap-inner .line-bullet::before { content: '•'; }
+.tiptap-inner .line-number { font-variant-numeric: tabular-nums; padding-right: 0.3em; }
+.tiptap-inner .line-mark > input[type='checkbox'] { margin: 0 0.4em 0 0; align-self: center; }
+.tiptap-inner .line[data-checked='true'][data-list='checkbox'] > .line-text {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+.tiptap-inner .line-arrow {
+  all: unset;
+  width: 1.1em;
+  text-align: center;
+  cursor: pointer;
+  color: inherit;
+  opacity: 0.7;
+}
+.tiptap-inner .line-arrow::before {
+  content: '▸';
+  display: inline-block;
+  transition: transform 0.15s ease;
+}
+.tiptap-inner .line-arrow.is-open::before { transform: rotate(90deg); }
+.tiptap-inner .line-arrow:hover { opacity: 1; }
+/* An arrow's title is bold, as today's was -- on the line, so its mark is too. */
+.tiptap-inner .line:not([data-arrow='none']):is([data-kind='plain'], [data-kind='quote']) { font-weight: 600; }
+
+/* A closed arrow folds away the deeper lines after it. */
+.tiptap-inner .line-folded { display: none; }
+
+/* Kinds: the line's size and weight, its mark included. */
+.tiptap-inner .line[data-kind='heading1'] { font-size: 1.7em; font-weight: 700; margin: 0.6em 0 0.3em; }
+.tiptap-inner .line[data-kind='heading2'] { font-size: 1.35em; font-weight: 700; margin: 0.5em 0 0.25em; }
+.tiptap-inner .line[data-kind='heading3'] { font-size: 1.15em; font-weight: 600; margin: 0.4em 0 0.2em; }
+.tiptap-inner .line[data-kind='heading4'] { font-weight: 700; margin: 0.4em 0 0.2em; }
+.tiptap-inner .line[data-kind='heading5'] { font-size: 0.83em; font-weight: 700; margin: 0.4em 0 0.2em; }
+.tiptap-inner .line[data-kind='heading6'] { font-size: 0.67em; font-weight: 700; margin: 0.4em 0 0.2em; }
+.tiptap-inner .line[data-kind='quote'] > .line-text {
+  border-left: 3px solid color-mix(in srgb, currentColor 30%, transparent);
+  padding-left: 10px;
+  color: color-mix(in srgb, currentColor 70%, transparent);
+}
+
+/* Code, a divider, a newer part: at their level, as today. */
+.tiptap-inner pre.line {
+  display: block;
+  margin: 0.5em 0 0.5em calc(var(--line-level, 0) * var(--line-indent));
+  padding: 10px 12px;
+}
+.tiptap-inner div.line:has(> hr) { display: block; }
+
+/* The placeholder, on the first line of an empty note. */
+.tiptap-inner .line.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  color: color-mix(in srgb, currentColor 40%, transparent);
+  pointer-events: none;
+}

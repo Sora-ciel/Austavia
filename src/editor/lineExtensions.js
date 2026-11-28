@@ -1,0 +1,133 @@
+/**
+ * The line editor's parts (the line model, 2026-11-28): one `line` node for
+ * all writing, the few blocks that are not lines (code, a divider, a part
+ * from a newer version) carrying the same settings, and the inline parts and
+ * marks of today's editor (src/editor/nodes.js) unchanged.
+ *
+ * What the line model decides is in utils/lineRules.js; this draws it: the
+ * number each numbered line shows (`numbers`, rule 6) and which lines a
+ * closed arrow folds away, as decorations recomputed from the whole document
+ * on every change -- absolute, never patched (CLAUDE.md).
+ */
+import { Node as TipTapNode, Extension } from '@tiptap/core';
+import StarterKit from '@tiptap/starter-kit';
+import Placeholder from '@tiptap/extension-placeholder';
+import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { numbers } from '../utils/lineRules.js';
+import { Line, lineSettings, settingsOnView } from './lineNode.js';
+import { ResizableImage, InlineSeparator, KeptBlock, KeptInline } from './nodes.js';
+import './lineView.css';
+
+const LinesDocument = TipTapNode.create({ name: 'doc', topNode: true, content: 'block+' });
+
+// Code is one block holding several lines of text, the one kind that is not
+// per line (the design's calls); nothing inside it is markdown.
+const LineCode = TipTapNode.create({
+  name: 'codeBlock',
+  group: 'block',
+  content: 'text*',
+  marks: '',
+  code: true,
+  defining: true,
+  addAttributes() {
+    return { ...lineSettings(), kind: { default: 'code', renderHTML: () => ({}) }, language: { default: null, renderHTML: () => ({}) } };
+  },
+  parseHTML() {
+    return [{ tag: 'pre[data-line]', preserveWhitespace: 'full' }];
+  },
+  renderHTML({ node }) {
+    return ['pre', settingsOnView(node.attrs), ['code', {}, 0]];
+  }
+});
+
+const LineDivider = TipTapNode.create({
+  name: 'horizontalRule',
+  group: 'block',
+  atom: true,
+  addAttributes() {
+    return lineSettings();
+  },
+  parseHTML() {
+    return [{ tag: 'hr[data-line]' }];
+  },
+  renderHTML({ node }) {
+    return ['div', settingsOnView(node.attrs), ['hr']];
+  }
+});
+
+const LineKeptBlock = KeptBlock.extend({
+  addAttributes() {
+    return { ...this.parent?.(), ...lineSettings() };
+  }
+});
+
+const linesKey = new PluginKey('lineNumbersAndFolds');
+
+/** The number each line shows and the lines a closed arrow hides. */
+export function lineDecorations(doc) {
+  const blocks = [];
+  doc.forEach((node, offset) => blocks.push({ node, offset }));
+  const shown = numbers(blocks.map(b => b.node.attrs));
+  const decorations = [];
+  let foldedBelow = null;
+  blocks.forEach(({ node, offset }, i) => {
+    const level = node.attrs.level || 0;
+    const hidden = foldedBelow != null && level > foldedBelow;
+    if (!hidden) foldedBelow = node.attrs.arrow === 'closed' ? level : null;
+    if (hidden) decorations.push(Decoration.node(offset, offset + node.nodeSize, { class: 'line-folded' }));
+    if (shown[i] != null) decorations.push(Decoration.node(offset, offset + node.nodeSize, {}, { lineNumber: shown[i] }));
+  });
+  return DecorationSet.create(doc, decorations);
+}
+
+const LineDrawing = Extension.create({
+  name: 'lineDrawing',
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: linesKey,
+        state: {
+          init: (_, state) => lineDecorations(state.doc),
+          apply: (tr, old) => (tr.docChanged ? lineDecorations(tr.doc) : old)
+        },
+        props: {
+          decorations: state => linesKey.getState(state)
+        }
+      })
+    ];
+  }
+});
+
+export function lineExtensions({ placeholder, separator = {}, editorOnly = [] } = {}) {
+  return [
+    // Only the marks and inline parts: every block is the line's own.
+    StarterKit.configure({
+      document: false,
+      paragraph: false,
+      heading: false,
+      blockquote: false,
+      bulletList: false,
+      orderedList: false,
+      listItem: false,
+      listKeymap: false,
+      codeBlock: false,
+      horizontalRule: false,
+      trailingNode: false,
+      // Undo is the text history (utils/textHistory.js); StarterKit 3 calls
+      // this option undoRedo, not history.
+      undoRedo: false
+    }),
+    LinesDocument,
+    Line,
+    LineCode,
+    LineDivider,
+    LineKeptBlock,
+    ResizableImage.configure({ inline: true, allowBase64: true }),
+    InlineSeparator.configure(separator),
+    KeptInline,
+    LineDrawing,
+    ...editorOnly,
+    ...(placeholder == null ? [] : [Placeholder.configure({ placeholder })])
+  ];
+}

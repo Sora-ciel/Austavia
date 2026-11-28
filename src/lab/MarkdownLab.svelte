@@ -9,6 +9,9 @@
   import { PLACES, MARKERS, squares } from '../utils/markdownCombos.js';
   import { runSquare, measureIndents, mountEditor } from './labRun.js';
   import { runLegacy } from './legacyRun.js';
+  import { LINE_NOTES, mountLines, checkMarkSizes, timeLongNote } from './linesLab.js';
+  import { linesFrom } from '../utils/noteLines.js';
+  import fixtures from '../../test/fixtures/nestedNotes.json';
 
   const RULES = {
     0: 'the lab could not run it',
@@ -61,8 +64,34 @@
     replaying = r.destroy;
   }
 
+  // The line editor (the line model, 2026-11-28): a fixture note opened as
+  // lines, and the checks on how lines are drawn.
+  let linesStage;
+  let linesNote = LINE_NOTES[0];
+  let linesShown = null;
+  let linesReport = '';
+  function showLines(name = linesNote) {
+    linesShown?.destroy();
+    linesShown = mountLines(linesStage, linesFrom(fixtures.notes[name]).doc);
+  }
+  async function checkLines() {
+    linesShown?.destroy();
+    linesShown = null;
+    const sizes = await checkMarkSizes(linesStage);
+    const time = await timeLongNote(linesStage);
+    linesReport = [
+      `${sizes.marks - sizes.broken.length} of ${sizes.marks} marks at their line's size`,
+      ...sizes.broken,
+      `${time.lines} lines: converted in ${time.convert} ms, opened in ${time.open} ms, drawn in ${time.firstFrame} ms`
+    ].join('\n');
+    showLines();
+    return { sizes, time };
+  }
+
   onMount(() => {
+    showLines();
     window.__markdownLab = {
+      lines: { check: checkLines, show: showLines, notes: LINE_NOTES },
       run,
       get results() { return Object.values(results); },
       /** Old notes, pastes and copies (legacyRun.js), for the runner. */
@@ -185,6 +214,19 @@
     </section>
   {/if}
 
+  <section class="lines">
+    <h2>Lines</h2>
+    <p>The line editor: every line has its own settings, and its mark is drawn at the line's size.</p>
+    <div class="bar">
+      <select bind:value={linesNote} on:change={() => showLines()}>
+        {#each LINE_NOTES as name}<option value={name}>{name}</option>{/each}
+      </select>
+      <button on:click={checkLines}>Check the lines</button>
+    </div>
+    {#if linesReport}<pre class="report">{linesReport}</pre>{/if}
+    <div class="lines-stage" bind:this={linesStage}></div>
+  </section>
+
   <div class="stage" bind:this={stage} aria-hidden="true"></div>
 </main>
 
@@ -252,5 +294,7 @@
     max-width: 720px;
   }
   .replay { margin-top: 10px; width: 420px; max-width: 100%; }
+  .lines { margin-top: 20px; max-width: 720px; }
+  .lines-stage { margin-top: 10px; padding: 10px; border: 1px solid var(--app-border); border-radius: 8px; }
   .stage { position: fixed; left: 16px; bottom: 16px; width: 420px; opacity: 0.01; pointer-events: none; }
 </style>

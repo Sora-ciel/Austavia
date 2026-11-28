@@ -12,6 +12,9 @@
  *                                        pasted markdown and copying, against
  *                                        test/fixtures/legacyMarkdown.json
  *   --legacy --record                    write what they give now as expected
+ *   --lines                              also: the line editor's checks (marks at
+ *                                        their line's size, a 1000-line note's time)
+ *   --lines-only                         only those
  *
  * Asked 2026-11-27 with the lab itself; design in
  * docs/superpowers/specs/2026-11-27-markdown-lab-design.md. Exits 1 if any
@@ -33,9 +36,10 @@ page.on('pageerror', e => errors.push(e.message));
 await page.goto(url);
 await page.waitForFunction(() => window.__markdownLab, null, { timeout: 120000 });
 
-const list = await page.evaluate(() => window.__markdownLab.run());
+const linesOnly = args.includes('--lines-only');
+const list = linesOnly ? [] : await page.evaluate(() => window.__markdownLab.run());
 const reds = list.filter(r => !r.pass);
-console.log(`${list.length - reds.length} of ${list.length} green`);
+if (!linesOnly) console.log(`${list.length - reds.length} of ${list.length} green`);
 for (const r of reds) {
   for (const b of r.broken) console.log(`  ${r.place} · ${r.marker} · rule ${b.rule} (${RULES[b.rule]}): ${b.found}`);
 }
@@ -95,6 +99,15 @@ if (args.includes('--legacy')) {
   }
 }
 
+let linesBroken = 0;
+if (linesOnly || args.includes('--lines')) {
+  const { sizes, time } = await page.evaluate(() => window.__markdownLab.lines.check());
+  console.log(`\nlines: ${sizes.marks - sizes.broken.length} of ${sizes.marks} marks at their line's size`);
+  for (const b of sizes.broken) console.log(`  ${b}`);
+  console.log(`  ${time.lines} lines: converted in ${time.convert} ms, opened in ${time.open} ms, drawn in ${time.firstFrame} ms`);
+  linesBroken = sizes.broken.length;
+}
+
 if (errors.length) console.log('\npage errors:', errors.slice(0, 5));
 await browser.close();
-process.exit(reds.length || differ || legacyDiffers || errors.length ? 1 : 0);
+process.exit(reds.length || differ || legacyDiffers || linesBroken || errors.length ? 1 : 0);
