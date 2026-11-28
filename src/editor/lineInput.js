@@ -96,13 +96,19 @@ export const LineInput = /* @__PURE__ */ Extension.create({
       if ($from.depth !== 1 || !empty) return false;
       const line = $from.parent;
       if (line.type.name !== 'line') return false;
+      const next = state.doc.maybeChild($from.index(0) + 1);
       const decided = afterEnter(settingsOf(line), {
         empty: line.content.size === 0,
         atStart: $from.parentOffset === 0,
-        atEnd: $from.parentOffset === line.content.size
+        atEnd: $from.parentOffset === line.content.size,
+        nextEmptyInside: Boolean(next && next.type.name === 'line' && next.content.size === 0 && (next.attrs.level || 0) === (line.attrs.level || 0) + 1)
       });
       const tr = state.tr;
-      if (decided.becomes) {
+      if (decided.moveTo === 'next') {
+        // Into the empty line already inside the arrow, opening it to show it.
+        if (line.attrs.arrow === 'closed') tr.setNodeMarkup($from.before(1), undefined, { ...line.attrs, arrow: 'open' });
+        tr.setSelection(TextSelection.create(tr.doc, $from.after(1) + 1));
+      } else if (decided.becomes) {
         setLine(tr, $from.before(1), line, decided.becomes);
       } else if (decided.above) {
         // An empty line above; the caret stays with the writing.

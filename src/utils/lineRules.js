@@ -91,7 +91,7 @@ export function afterMarker(line, found, { lineHasObjects = false, nextLevel = n
  * end, both halves stay what the line was (the final review, 2026-11-28:
  * Enter at the start of a title made the title plain writing).
  */
-export function afterEnter(line, { empty, atStart = false, atEnd = true }) {
+export function afterEnter(line, { empty, atStart = false, atEnd = true, nextEmptyInside = false }) {
   if (!empty && atStart) {
     // The empty line above takes the line's place -- its numbering restart
     // included -- and an arrow stays with its title.
@@ -109,7 +109,10 @@ export function afterEnter(line, { empty, atStart = false, atEnd = true }) {
     // An empty plain line inside an arrow leaves it, one level out.
     if (line.level > 0) return { becomes: { ...PLAIN, level: line.level - 1 } };
   }
-  // An arrow's title: the next line is the first one inside it.
+  // An arrow's title: the next line is the first one inside it -- the empty
+  // one already there, if there is one (`>> ` makes it), rather than a
+  // second (Sora, 2026-11-28).
+  if (line.arrow !== 'none' && atEnd && nextEmptyInside) return { moveTo: 'next' };
   if (line.arrow !== 'none') return { split: { ...PLAIN, level: line.level + 1 } };
   return {
     split: {

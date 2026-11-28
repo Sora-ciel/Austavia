@@ -274,3 +274,19 @@ test('closing an inner arrow inside a closed-over outer one moves the caret to t
   const lines = [line({ arrow: 'open' }), line({ arrow: 'open', level: 1 }), line({ level: 2 })];
   assert.deepEqual(afterArrowPress(lines, 1, 2), { arrow: 'closed', caretLine: 1 });
 });
+
+// Asked by Sora, 2026-11-28: `>> ` already gives an arrow an empty line to
+// write in, so Enter at the end of its title gave two. Enter goes to the
+// empty line already there instead of making another.
+test('Enter at the end of an arrow title goes into the empty line already inside it', () => {
+  assert.deepEqual(afterEnter(line({ arrow: 'open' }), { empty: false, atEnd: true, nextEmptyInside: true }), { moveTo: 'next' });
+  assert.deepEqual(afterEnter(line({ arrow: 'closed', kind: 'heading1' }), { empty: false, atEnd: true, nextEmptyInside: true }), { moveTo: 'next' });
+});
+
+test('Enter at the end of an arrow title still makes a line when the first one inside has writing', () => {
+  assert.deepEqual(afterEnter(line({ arrow: 'open' }), { empty: false, atEnd: true, nextEmptyInside: false }), { split: line({ level: 1 }) });
+});
+
+test('Enter in the middle of an arrow title still carries the rest of it inside', () => {
+  assert.deepEqual(afterEnter(line({ arrow: 'open' }), { empty: false, atEnd: false, nextEmptyInside: true }), { split: line({ level: 1 }) });
+});
