@@ -141,6 +141,7 @@
   import { mayTakeSave, saveTarget, nameForUnnamedSave, saveChangesNothing } from './utils/saveScheduling.js';
   import { stalledLocks, anyHeld } from './utils/syncLocks.js';
   import { buildDiagnostics, formatDiagnostics } from './utils/diagnostics.js';
+  import { formatScrollFrames, scrollFrameRecords } from './utils/scrollFrames.js';
   // How long a typing save waits, and the ceiling that stops it waiting for
   // ever. See utils/saveScheduling.js.
   import { nextSaveDelay, saveVerdict } from './utils/saveScheduling.js';
@@ -2332,7 +2333,7 @@
       // now -- 300 against 800 -- so a build where Inter did not load draws it
       // in a face with two weights and bold stops looking bold, silently.
       fonts: readFontState()
-    }));
+    })) + '\n\n' + formatScrollFrames(scrollFrameRecords()).join('\n');
   }
   let lastPaintedTheme = null;
   $: repaintForTheme(blocksFollowTheme, newBlockColors);
