@@ -190,3 +190,33 @@ test('a checkbox can follow a picture, like every other line shortcut', () => {
 test('brackets in the middle of writing stay brackets', () => {
   assert.equal(shortcutFor('see [ ] '), null);
 });
+
+// Asked 2026-11-27 with the markdown lab: a combination that does not apply
+// stays as the characters typed. Typing the marker of the list or quote you
+// are already in is one: the editor's toggle took the line out of the list,
+// which nobody typing "- " in a bullet list means.
+import { refusedIn } from '../src/utils/markdownShortcuts.js';
+
+test('the marker of the list you are already in stays as typed, not a toggle out of it', () => {
+  assert.equal(refusedIn('bulletList', ['paragraph', 'listItem', 'bulletList']), true);
+  assert.equal(refusedIn('orderedList', ['paragraph', 'listItem', 'orderedList']), true);
+  assert.equal(refusedIn('taskList', ['paragraph', 'taskItem', 'taskList']), true);
+  assert.equal(refusedIn('blockquote', ['paragraph', 'blockquote']), true);
+});
+
+test('another kind of list, or a quote inside a list, still applies', () => {
+  assert.equal(refusedIn('orderedList', ['paragraph', 'listItem', 'bulletList']), false);
+  assert.equal(refusedIn('taskList', ['heading', 'listItem', 'bulletList']), false);
+  assert.equal(refusedIn('blockquote', ['paragraph', 'listItem', 'bulletList']), false);
+  assert.equal(refusedIn('heading', ['paragraph', 'listItem', 'bulletList']), false);
+});
+
+test('only the innermost list counts: a bullet list inside a numbered one refuses "- "', () => {
+  assert.equal(refusedIn('bulletList', ['paragraph', 'listItem', 'bulletList', 'listItem', 'orderedList']), true);
+  assert.equal(refusedIn('orderedList', ['paragraph', 'listItem', 'bulletList', 'listItem', 'orderedList']), false);
+});
+
+test('nothing is markdown inside code', () => {
+  assert.equal(refusedIn('heading', ['codeBlock']), true);
+  assert.equal(refusedIn('bold', ['codeBlock']), true);
+});

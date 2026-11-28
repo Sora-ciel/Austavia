@@ -223,3 +223,26 @@ export function markShortcutFor(textBefore) {
   }
   return null;
 }
+
+const LIST_KINDS = new Set(['bulletList', 'orderedList', 'taskList']);
+
+/**
+ * Whether a shortcut of `kind` stays as the characters typed where it was
+ * typed. `ancestors` are the node types around the caret, innermost first --
+ * the line itself, then whatever wraps it.
+ *
+ * Asked 2026-11-27 with the markdown lab: a combination that does not apply
+ * is plain text, stable, rather than something half-done. Two kinds:
+ *
+ * - Inside code nothing is markdown.
+ * - The marker of the list or quote the line is already in. The editor's
+ *   toggle took the line *out* of it, which nobody typing "- " in a bullet
+ *   list means. Only the innermost list counts: "- " in a bullet list nested
+ *   in a numbered one is refused, "1. " there switches it.
+ */
+export function refusedIn(kind, ancestors = []) {
+  if (ancestors.includes('codeBlock')) return true;
+  if (kind === 'blockquote') return ancestors.includes('blockquote');
+  if (LIST_KINDS.has(kind)) return ancestors.find(type => LIST_KINDS.has(type)) === kind;
+  return false;
+}

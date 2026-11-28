@@ -11,7 +11,7 @@
   // The same package the bullet list already comes from (via StarterKit).
   import { TaskList, TaskItem } from '@tiptap/extension-list';
   import { Markdown } from 'tiptap-markdown';
-  import { shortcutFor, markShortcutFor } from '../utils/markdownShortcuts.js';
+  import { shortcutFor, markShortcutFor, refusedIn } from '../utils/markdownShortcuts.js';
   import { fitSeparatorsTogether } from '../utils/separatorFit.js';
   import { imagesFrom, hasImage } from '../utils/pastedImages.js';
   import { pasteKind } from '../utils/pasteIntent.js';
@@ -836,6 +836,19 @@
     return true;
   }
 
+  const LIST_TYPES = ['bulletList', 'orderedList', 'taskList'];
+
+  /**
+   * Whose shortcuts are on. TipTap's own rules for lines -- heading, lists,
+   * checkbox, quote, code block, divider -- are off, so a line marker has one
+   * rule set, AggregateMarkdown, which knows where it was typed. With both,
+   * TipTap's fired first and toggled: "- " in a bullet list left it, "[ ] "
+   * in one put a checkbox list inside it (the markdown lab, 2026-11-27).
+   * Its mark rules stay (bold, italic, strike, code), and the picture's.
+   * A new part with shortcuts of its own has to be named here to have them.
+   */
+  const SHORTCUTS_ON = ['bold', 'italic', 'strike', 'code', 'image', 'aggregateMarkdown'];
+
   const AggregateMarkdown = Extension.create({
     name: 'aggregateMarkdown',
 
@@ -851,9 +864,39 @@
       return [
         new InputRule({
           find: finder(shortcutFor),
-          handler: ({ chain, range, match }) => {
+          handler: ({ state, chain, range, match }) => {
             const found = match.data;
-            const run = chain().deleteRange(range);
+            // What wraps the line, innermost first. The marker of the list or
+            // quote it is already in stays as typed (markdownShortcuts.js,
+            // refusedIn) -- returning nothing leaves the characters be.
+            const $from = state.doc.resolve(range.from);
+            const ancestors = [];
+            for (let d = $from.depth; d > 0; d -= 1) ancestors.push($from.node(d).type.name);
+            if (refusedIn(found.kind, ancestors)) return null;
+            const inList = ancestors.find(type => LIST_TYPES.includes(type));
+            // Another kind of list switches: the line leaves the list it is in
+            // first, or the new list would be put inside the old one -- which
+            // pushed the writing right by both indents (the markdown lab).
+            // Lifted before the marker is deleted: the other way round, the
+            // lift found nothing to lift and failed without a word. Only
+            // between a checkbox list and the others, whose items differ:
+            // bullet and numbered share theirs, and the toggle switches the
+            // innermost list in place -- lifting there switched the outer one.
+            const itemOf = type => (type === 'taskList' ? 'taskItem' : 'listItem');
+            const switching = inList && LIST_TYPES.includes(found.kind) && itemOf(inList) !== itemOf(found.kind);
+            const run = switching
+              ? chain()
+                  .liftListItem(itemOf(inList))
+                  .command(({ tr }) => { tr.delete(tr.mapping.map(range.from), tr.mapping.map(range.to)); return true; })
+              : chain().deleteRange(range);
+            // Already the heading asked for: only the marker goes. Setting it
+            // again finds nothing to change, and TipTap then clears the line
+            // out of its list to make room -- a heading in a list left it.
+            const line = $from.parent;
+            if (found.kind === 'heading' && line.type.name === 'heading' && line.attrs.level === found.level) {
+              run.run();
+              return;
+            }
 
             switch (found.kind) {
               // Back to ordinary writing. clearNodes lifts the line out of
@@ -1124,6 +1167,7 @@
         Placeholder.configure({ placeholder }),
       ],
       content: content || '',
+      enableInputRules: SHORTCUTS_ON,
       editorProps: {
         attributes: { class: 'tiptap-inner', spellcheck: 'false' },
         handleKeyDown: handleHistoryKeys,

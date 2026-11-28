@@ -31,6 +31,8 @@
  *   or a divider before them, and work everywhere but in code.
  */
 
+import { refusedIn } from './markdownShortcuts.js';
+
 /** Where the caret goes in a place's HTML. */
 export const CARET = '‸';
 /** Stands in for a picture in a place's HTML; the lab swaps in a real one. */
@@ -111,16 +113,17 @@ function lineMarker(place, kind) {
   if (kind === 'paragraph') return applies({ type: 'paragraph' });
   if (kind === 'codeBlock') return applies(wrap(place.path, { type: 'codeBlock' }));
 
-  if (kind === 'blockquote') {
-    if (place.path.includes('blockquote')) return REFUSED;
-    return applies(wrap([...place.path, 'blockquote'], kept));
-  }
+  // The same rule the editor follows (markdownShortcuts.js): the marker of
+  // the list or quote the line is already in stays as typed.
+  const ancestors = [place.block, ...[...place.path].reverse()];
+  const list = kind === 'taskListChecked' ? 'taskList' : kind;
+  if (refusedIn(list, ancestors)) return REFUSED;
+
+  if (kind === 'blockquote') return applies(wrap([...place.path, 'blockquote'], kept));
 
   // A list.
-  const list = kind === 'taskListChecked' ? 'taskList' : kind;
   const item = LISTS[kind];
   const innermostList = [...place.path].reverse().find(t => t in LISTS);
-  if (innermostList === list) return REFUSED;
   const inner = { type: item, content: [kept] };
   if (kind === 'taskListChecked') inner.attrs = { checked: true };
   // Typed in another kind of list, that list becomes this kind; elsewhere

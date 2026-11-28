@@ -150,21 +150,15 @@ place and checks seven rules, then fix until every square is green. Design,
 stages and open questions: `docs/superpowers/specs/2026-11-27-markdown-lab-design.md`.
 The fold-away arrow is its last stage.
 
-**First grid, 2026-11-27: 49 of 256 green** (`npm run lab:markdown`, dev
-server; real key presses agree with the lab's typing on 24 sampled squares,
-all 16 "after a picture" ones included). The reds, by cause:
-
-- **The marker of the list or quote you are in takes you out of it** -- 9:
-  `- ` in a bullet item (also nested, and a heading in a list), `1. ` in a
-  numbered item, `[ ] `/`[x] ` in a checkbox item, `> ` in a quote. The
-  editor's toggle runs; the table says the characters should stay.
-- **Checkbox list against bullet or numbered list nests instead of
-  switching** -- 11, and the cause of "the writing moves to the right" here:
-  the line ends 72.8px in instead of 47.2px (checkbox) or 25.6px (list).
-  `[ ] ` in a bullet or numbered item, `- `/`1. ` in a checkbox item, and the
-  same in a list inside a list and a heading inside a list.
-- **A heading inside a list, `## ` typed on it** -- the level does not
-  change the way the table says (shape and position wrong).
+**First grid, 2026-11-27: 49 of 256 green; the same day, 256 of 256**
+(`npm run lab:markdown -- --keys 24`; real key presses agree with the lab's
+typing, every "after a picture" square included). What was wrong: undo took
+a shortcut's result and its typing in one step, and lost the space after
+it; TipTap's own line rules fired before ours and toggled -- a list's own
+marker took the line out of it, a checkbox list went inside a bullet list
+(the "moves right": 72.8px instead of 47.2px), `## ` on a heading in a list
+took it out of the list. Left: stages 4 (TipTap's own markdown package) and
+5 (the fold-away arrow).
 
 ## Confirmed by Sora, 2026-11-22
 
