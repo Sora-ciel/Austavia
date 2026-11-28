@@ -17,7 +17,17 @@ installScrollFrames()
 // the same local storage, which is what keeps them in step.
 const popup = new URLSearchParams(location.search).get('popup') === 'clock'
 
-const app = popup
+// The markdown lab (?lab=markdown), only in staging and dev builds: the
+// condition is settled when Vite builds, so a production build drops the lab
+// entirely -- "so that it doesn't hold space in the real app" (2026-11-27;
+// scripts/checkNoLab.mjs proves it after every production build).
+const lab = import.meta.env.MODE !== 'production' &&
+  new URLSearchParams(location.search).get('lab') === 'markdown'
+
+const app = lab
+  ? import('./lab/MarkdownLab.svelte').then(({ default: MarkdownLab }) =>
+      mount(MarkdownLab, { target: document.getElementById('app') }))
+  : popup
   ? import('./popup/ClockPopup.svelte').then(({ default: ClockPopup }) =>
       mount(ClockPopup, { target: document.getElementById('app') }))
   : import('./App.svelte').then(({ default: App }) =>

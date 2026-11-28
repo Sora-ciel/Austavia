@@ -236,6 +236,15 @@
     else editor.commands.focus('end', { scrollIntoView: false });
   }
 
+  /**
+   * The editor itself, for the markdown lab (src/lab, staging and dev builds
+   * only), which types into it and measures the result. Nothing in the app
+   * uses this.
+   */
+  export function editorForLab() {
+    return editor;
+  }
+
   export function insertPicture(src) {
     if (!editor || editor.isDestroyed) return false;
     if (typeof src !== 'string' || !src.startsWith('data:image/')) return false;

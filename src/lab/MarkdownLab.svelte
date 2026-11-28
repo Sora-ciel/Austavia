@@ -1,0 +1,185 @@
+<script>
+  /**
+   * The markdown lab: every marker typed into every place in the real editor,
+   * checked against the rules (utils/markdownCombos.js, lab/labRun.js).
+   * Asked 2026-11-27; only in staging and dev builds (main.js). Design:
+   * docs/superpowers/specs/2026-11-27-markdown-lab-design.md.
+   */
+  import { onMount } from 'svelte';
+  import { PLACES, MARKERS, squares } from '../utils/markdownCombos.js';
+  import { runSquare, measureIndents } from './labRun.js';
+
+  const RULES = {
+    0: 'the lab could not run it',
+    1: 'the marker stayed',
+    2: 'the wrong thing appeared',
+    3: 'the writing moved',
+    4: 'undo did not go back',
+    5: 'saving changed it',
+    6: 'the caret is elsewhere',
+    7: 'a refused marker changed something'
+  };
+
+  let stage;
+  let replayStage;
+  let results = {};
+  let running = false;
+  let done = 0;
+  let measures = null;
+  let selected = null;
+  let replaying = null;
+
+  const all = squares();
+  const key = (placeId, markerId) => `${placeId}·${markerId}`;
+  $: greens = Object.values(results).filter(r => r.pass).length;
+
+  async function run() {
+    if (running) return;
+    running = true;
+    results = {};
+    done = 0;
+    measures = await measureIndents(stage);
+    const list = [];
+    for (const square of all) {
+      const r = await runSquare(square, { target: stage, measures });
+      const entry = { place: square.place.id, marker: square.marker.id, outcome: square.expected.outcome, pass: r.pass, broken: r.broken };
+      results[key(entry.place, entry.marker)] = entry;
+      list.push(entry);
+      done += 1;
+    }
+    running = false;
+    return list;
+  }
+
+  async function replay(entry) {
+    if (replaying) replaying();
+    replaying = null;
+    measures = measures || await measureIndents(stage);
+    const square = all.find(s => s.place.id === entry.place && s.marker.id === entry.marker);
+    const r = await runSquare(square, { target: replayStage, measures, slow: true });
+    replaying = r.destroy;
+  }
+
+  onMount(() => {
+    window.__markdownLab = { run, get results() { return Object.values(results); } };
+  });
+
+  const summary = r => r.broken.map(b => `${RULES[b.rule]}: ${b.found}`).join('\n');
+</script>
+
+<main class="lab">
+  <header>
+    <h1>Markdown lab</h1>
+    <p>Every marker typed into every place in the real editor. Green holds; red breaks — pick one to see why and replay it.</p>
+    <div class="bar">
+      <button on:click={run} disabled={running}>{running ? `Running ${done} / ${all.length}` : 'Run all'}</button>
+      {#if done && !running}<span>{greens} of {all.length} green</span>{/if}
+      {#if measures}
+        <span class="indents">indents: {Object.entries(measures.indents).map(([k, v]) => `${k} ${v}px`).join(' · ')}</span>
+      {/if}
+    </div>
+  </header>
+
+  <div class="grid-wrap">
+    <table class="grid">
+      <thead>
+        <tr>
+          <th></th>
+          {#each MARKERS as m}<th title={m.kind}><code>{m.typed}</code></th>{/each}
+        </tr>
+      </thead>
+      <tbody>
+        {#each PLACES as p}
+          <tr>
+            <th class="place">{p.label}</th>
+            {#each MARKERS as m}
+              {@const r = results[key(p.id, m.id)]}
+              <td>
+                <button
+                  class="sq"
+                  class:green={r?.pass}
+                  class:red={r && !r.pass}
+                  class:refused={all.find(s => s.place.id === p.id && s.marker.id === m.id).expected.outcome === 'refused'}
+                  class:picked={selected && selected.place === p.id && selected.marker === m.id}
+                  title={r ? (r.pass ? 'holds' : summary(r)) : ''}
+                  on:click={() => (selected = r || { place: p.id, marker: m.id, broken: [], pass: null })}
+                  aria-label={`${p.label}, ${m.typed}`}
+                ></button>
+              </td>
+            {/each}
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+    <p class="key"><span class="sq green"></span> holds <span class="sq red"></span> breaks <span class="sq refused"></span> should stay plain text</p>
+  </div>
+
+  {#if selected}
+    <section class="detail">
+      <h2>{PLACES.find(p => p.id === selected.place).label} · <code>{MARKERS.find(m => m.id === selected.marker).typed}</code></h2>
+      {#if selected.pass === true}<p>Holds.</p>{/if}
+      {#each selected.broken as b}<p><strong>{RULES[b.rule]}</strong> — {b.found}</p>{/each}
+      <button on:click={() => replay(selected)}>Replay slowly</button>
+      <div class="replay" bind:this={replayStage}></div>
+    </section>
+  {/if}
+
+  <div class="stage" bind:this={stage} aria-hidden="true"></div>
+</main>
+
+<style>
+  .lab {
+    min-height: 100vh;
+    padding: 16px;
+    background: var(--app-bg);
+    color: var(--app-text);
+    box-sizing: border-box;
+    overflow: auto;
+    /* The lab runs outside the app, so no theme has set the app's colours
+       (App.svelte sets them on .app). A dark pair, and the tints derived from
+       it exactly as App.svelte derives them. */
+    --app-bg: #111317;
+    --app-text: #e8e8ea;
+    --app-surface: color-mix(in srgb, var(--app-text) 8%, transparent);
+    --app-border: color-mix(in srgb, var(--app-text) 22%, transparent);
+    /* Holds and breaks are the one meaning a theme has no colour for, so
+       they are named here once (staging-only page). */
+    --lab-holds: #3fb950;
+    --lab-breaks: #f85149;
+  }
+  header p { opacity: 0.8; margin: 4px 0 10px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .indents { opacity: 0.7; font-size: 0.85em; }
+  .grid-wrap { overflow-x: auto; margin-top: 12px; }
+  .grid { border-collapse: collapse; }
+  .grid th { font-weight: 500; font-size: 0.8em; padding: 2px 4px; white-space: nowrap; }
+  .grid th.place { text-align: right; }
+  .grid td { padding: 1px; text-align: center; }
+  .sq {
+    all: unset;
+    display: inline-block;
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    cursor: pointer;
+    background: color-mix(in srgb, var(--app-text) 12%, transparent);
+    border: 1px solid var(--app-border);
+    box-sizing: border-box;
+  }
+  .sq.green { background: color-mix(in srgb, var(--lab-holds) 70%, var(--app-bg)); }
+  .sq.red { background: color-mix(in srgb, var(--lab-breaks) 75%, var(--app-bg)); }
+  .sq.refused:not(.green):not(.red) { background: repeating-linear-gradient(45deg, transparent 0 3px, color-mix(in srgb, var(--app-text) 20%, transparent) 3px 6px); }
+  .sq.picked { outline: 2px solid var(--app-text); }
+  .key { font-size: 0.8em; opacity: 0.8; display: flex; gap: 6px; align-items: center; }
+  .key .sq { width: 12px; height: 12px; cursor: default; }
+  .detail {
+    margin-top: 16px;
+    padding: 12px;
+    border: 1px solid var(--app-border);
+    border-radius: 8px;
+    background: var(--app-surface);
+    max-width: 720px;
+  }
+  .replay { margin-top: 10px; width: 420px; max-width: 100%; }
+  .stage { position: fixed; left: 16px; bottom: 16px; width: 420px; opacity: 0.01; pointer-events: none; }
+</style>
