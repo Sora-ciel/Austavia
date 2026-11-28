@@ -17,7 +17,7 @@
  * `details` arrows (a heading or quote title saved as `titleKind`, which an
  * older version skips).
  */
-import { PLAIN, numbers } from './lineRules.js';
+import { PLAIN } from './lineRules.js';
 
 const MARK_OF = { bulletList: 'bullet', orderedList: 'numbered', taskList: 'checkbox' };
 const LIST_OF = { bullet: 'bulletList', numbered: 'orderedList', checkbox: 'taskList' };
@@ -105,14 +105,23 @@ const lineOf = (attrs, content) => withContent({ type: 'line', attrs }, content)
  * starts at 1 after other writing would start there anyway.
  */
 function normaliseStarts(blocks) {
-  const attrs = blocks.map(b => ({ ...b.attrs }));
-  for (let i = 0; i < attrs.length; i++) {
-    if (attrs[i].start == null) continue;
-    const start = attrs[i].start;
-    attrs[i].start = null;
-    if (numbers(attrs)[i] !== start) attrs[i].start = start;
-  }
-  return blocks.map((b, i) => ({ ...b, attrs: attrs[i] }));
+  // One pass, counting as numbers() does (lineRules.js): a start is kept
+  // where it differs from the number the line would show without it. Once
+  // per line over the whole note was quadratic -- two seconds for 5000 lines
+  // in many lists (the final review, 2026-11-28).
+  const counts = [];
+  return blocks.map(block => {
+    const a = block.attrs;
+    const level = a.level || 0;
+    counts.length = Math.min(counts.length, level + 1);
+    if (a.list === 'numbered') {
+      const wouldBe = counts[level] != null ? counts[level] + 1 : 1;
+      counts[level] = a.start != null ? a.start : wouldBe;
+      return a.start != null && a.start === wouldBe ? { ...block, attrs: { ...a, start: null } } : block;
+    }
+    if (a.list !== 'continues') counts[level] = null;
+    return block;
+  });
 }
 
 /** Today's nested document as lines, or why it cannot be. */
@@ -275,16 +284,44 @@ export function roundTrip(nested) {
 export function linesFromPaste(nested) {
   const converted = linesFrom(nested);
   if (converted.doc) return converted.doc;
+  // Block by block: what converts keeps its lists, headings and arrows; only
+  // a block lines cannot hold becomes plain lines (the final review,
+  // 2026-11-28: one quote in a quote flattened a whole pasted document).
   const out = [];
-  const visit = node => {
+  const flatten = node => {
     if (node.type === 'paragraph' || node.type === 'heading' || node.type === 'detailsSummary') {
       out.push(lineOf({ ...PLAIN }, node.content));
     } else if (OTHER_BLOCKS.has(node.type)) {
       out.push(withContent({ type: node.type, attrs: { ...(node.attrs || {}), ...PLAIN, kind: node.type === 'codeBlock' ? 'code' : 'plain' } }, node.content));
     } else {
-      (node.content || []).forEach(visit);
+      (node.content || []).forEach(flatten);
     }
   };
-  (nested?.content || []).forEach(visit);
-  return { type: 'doc', content: out.length ? out : [{ type: 'line', attrs: { ...PLAIN } }] };
+  for (const block of nested?.content || []) {
+    const one = linesFrom({ type: 'doc', content: [block] });
+    if (one.doc) out.push(...one.doc.content);
+    else flatten(block);
+  }
+  return { type: 'doc', content: out.length ? normaliseStarts(out) : [{ type: 'line', attrs: { ...PLAIN } }] };
+}
+
+/**
+ * Pasted lines put where they land: at the level of the line they are pasted
+ * into, plain ones continuing its item when that is a list line, and the
+ * last one -- joined to the rest of the line when the paste ends inside it
+ * (`openEnd`) -- taking that line's settings, so the rest stays what it was
+ * (the final review, 2026-11-28: a paste inside an arrow took everything
+ * after it out of the arrow).
+ */
+export function placePasted(lines, target, { openEnd = false } = {}) {
+  const base = target.level || 0;
+  const inItem = target.list !== 'none';
+  return lines.map((line, i) => {
+    if (openEnd && i === lines.length - 1) {
+      return { ...line, attrs: { ...line.attrs, kind: line.type === 'line' ? target.kind : line.attrs.kind, list: target.list, level: base, checked: false, start: null, arrow: 'none' } };
+    }
+    const a = line.attrs;
+    const list = inItem && a.list === 'none' && (a.level || 0) === 0 && a.arrow === 'none' ? 'continues' : a.list;
+    return { ...line, attrs: { ...a, level: (a.level || 0) + base, list } };
+  });
 }

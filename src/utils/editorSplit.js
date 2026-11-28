@@ -20,11 +20,13 @@ export function isEmptyWriting(fragment) {
 export function splitWritingAt(editor, pos) {
   const { doc, schema } = editor.state;
   const serializer = DOMSerializer.fromSchema(schema);
-  const html = fragment => {
+  // As the writing is stored, where the editor says (src/editor/storedForm.js):
+  // the line editor's own schema draws a view, not what a note keeps.
+  const html = editor.storage?.storedForm?.html || (fragment => {
     const holder = document.createElement('div');
     holder.appendChild(serializer.serializeFragment(fragment, { document }));
     return holder.innerHTML;
-  };
+  });
   const before = doc.cut(0, pos).content;
   const after = doc.cut(pos).content;
   return {

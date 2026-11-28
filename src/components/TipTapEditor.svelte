@@ -7,8 +7,9 @@
   import { nestedExtensions } from '../editor/nestedExtensions.js';
   import { finder, markShortcutRule } from '../editor/inputRules.js';
   import { LineInput } from '../editor/lineInput.js';
+  import { StoredForm } from '../editor/storedForm.js';
   import { lineExtensions } from '../editor/lineExtensions.js';
-  import { linesForStored, linesForHistory, storedFromLines, markdownFromLines, lineClipboard } from '../editor/lineStorage.js';
+  import { linesForStored, storedFromLines, markdownFromLines, lineClipboard } from '../editor/lineStorage.js';
   import { storedAs, wrapLooseInline } from '../utils/noteFormat.js';
   import { shortcutFor, refusedIn, listSwitch, onlyRemovesMarker } from '../utils/markdownShortcuts.js';
   import { fitSeparatorsTogether } from '../utils/separatorFit.js';
@@ -332,10 +333,20 @@
    */
   function putStoredContent(value, htmlOptions = {}, options = {}) {
     if (import.meta.env.MODE !== 'production' && lineMode) {
-      // This editor's own steps and downloads checked already
-      // (applyIncomingContent): as lines, every word kept whatever the shape.
       const preserveWhitespace = Boolean(htmlOptions.parseOptions?.preserveWhitespace);
-      editor.commands.setContent(linesForHistory(value, { preserveWhitespace }), options);
+      const read = linesForStored(value, { preserveWhitespace });
+      if (read.doc) {
+        editor.commands.setContent(read.doc, options);
+        return;
+      }
+      // Writing lines cannot hold -- an undo step from before this editor
+      // was made, a "/" half -- opens in today's editor, as it would have
+      // opened, rather than flattened into plain lines (the final review,
+      // 2026-11-28: one such undo flattened a whole note).
+      detachCaret();
+      editor.destroy();
+      makeEditor(value);
+      if (options.emitUpdate !== false) sendUpdate();
       return;
     }
     if (storedAs(value) !== 'markdown' || !editor?.markdown) {
@@ -870,8 +881,8 @@
       // Tab and Backspace are its own (lineInput.js, deciding in lineRules.js),
       // not today's AggregateMarkdown.
       extensions: import.meta.env.MODE !== 'production' && lineMode
-        ? lineExtensions({ placeholder, separator, editorOnly: [AtomCaret, SlashTrigger, LineInput] })
-        : nestedExtensions({ placeholder, separator, editorOnly: [AtomCaret, SlashTrigger, AggregateMarkdown] }),
+        ? lineExtensions({ placeholder, separator, editorOnly: [AtomCaret, SlashTrigger, LineInput, StoredForm] })
+        : nestedExtensions({ placeholder, separator, editorOnly: [AtomCaret, SlashTrigger, AggregateMarkdown, StoredForm] }),
       // An old note stored as markdown is read just after (putStoredContent).
       content: import.meta.env.MODE !== 'production' && lineMode ? opened.doc : (storedAs(value) === 'markdown' ? '' : (value || '')),
       enableInputRules: SHORTCUTS_ON,
@@ -921,6 +932,12 @@
     // Austavia's own caret: the letters' height, gliding as you write
     // (utils/smoothCaret.js, asked 2026-11-17).
     detachCaret = attachSmoothCaret(editor, element);
+    // What this writing is stored as, for code that reaches the editor
+    // itself (src/editor/storedForm.js).
+    editor.storage.storedForm.html = fragment => (import.meta.env.MODE !== 'production' && lineMode
+      ? storedFromLines({ type: 'doc', content: fragment.toJSON() || [] })
+      : getHTMLFromFragment(fragment, editor.schema));
+    editor.storage.storedForm.put = html => putStoredContent(html, {}, { emitUpdate: true });
   }
 
   onMount(() => {

@@ -10,7 +10,9 @@ import { tick } from 'svelte';
 import { getSchema, getHTMLFromFragment } from '@tiptap/core';
 import { Node as PMNode } from '@tiptap/pm/model';
 import { nestedExtensions } from '../editor/nestedExtensions.js';
-import { storedFromLines } from '../editor/lineStorage.js';
+import { storedFromLines, linesForStored } from '../editor/lineStorage.js';
+import { splitWritingAt } from '../utils/editorSplit.js';
+import { forgetTextHistory, initTextHistory, recordText } from '../utils/textHistory.js';
 import { linesFrom, sameLines } from '../utils/noteLines.js';
 import { mountEditor, undoKey, typeInto } from './labRun.js';
 import fixtures from '../../test/fixtures/nestedNotes.json';
@@ -39,7 +41,7 @@ const textsOf = node => [...node.childNodes].flatMap(child => (child.nodeType ==
 const wordsOf = doc => doc.textBetween(0, doc.content.size, ' ', ' ').replace(/\s+/g, ' ').trim();
 
 export async function runLineChecks(target) {
-  const problems = { openQuietly: [], todayReadsIt: [], declinedUnchanged: [], arrivesDeclined: [], paste: [], undo: [], keys: [] };
+  const problems = { openQuietly: [], todayReadsIt: [], declinedUnchanged: [], arrivesDeclined: [], paste: [], undo: [], keys: [], split: [], undoDeclined: [], futureForm: [] };
   const names = Object.keys(fixtures.notes);
 
   for (const name of names) {
@@ -118,6 +120,53 @@ export async function runLineChecks(target) {
   }
 
   problems.keys = await runKeyChecks(target);
+
+  // Page mode's "/" cuts the writing in two, as stored HTML (the final
+  // review, 2026-11-28: it wrote the line editor's own view markup).
+  {
+    const m = await mountEditor(target, storedHtml('headingInItem'), { lines: true });
+    await wait(150);
+    let mid = null;
+    m.editor.state.doc.forEach((node, offset, i) => { if (i === 1) mid = offset; });
+    const parts = splitWritingAt(m.editor, mid);
+    for (const [half, html] of [['before', parts.beforeHtml], ['after', parts.afterHtml]]) {
+      if (/class="line"|data-kind=/.test(html)) problems.split.push(`${half} is the line editor's view markup: ${html.slice(0, 120)}`);
+      const back = linesForStored(html);
+      if (!back.doc) problems.split.push(`${half} does not open as lines: ${back.declined}`);
+    }
+    const kept = linesForStored(parts.beforeHtml).doc?.content?.[0]?.attrs;
+    if (kept && (kept.kind !== 'heading1' || kept.list !== 'numbered')) problems.split.push(`the numbered title came back ${kept.kind}/${kept.list}`);
+    m.destroy();
+    target.replaceChildren();
+  }
+
+  // Undo to a step lines cannot hold: today's editor, not flattened lines.
+  {
+    const m = await mountEditor(target, storedHtml('secondParagraph'), { lines: true });
+    await wait(150);
+    const declined = storedHtml('headingInQuote');
+    forgetTextHistory(m.historyKey);
+    initTextHistory(m.historyKey, declined);
+    recordText(m.historyKey, storedHtml('secondParagraph'), 1);
+    undoKey(m.editor.view);
+    await frame();
+    await wait(150);
+    const editor = m.component.editorForLab();
+    if (isLines(editor)) problems.undoDeclined.push(`undo gave lines: ${settingsShown(editor)}`);
+    else if (withoutTrailing(editor.getHTML()) !== declined) problems.undoDeclined.push(`undo gave ${editor.getHTML()}`);
+    m.destroy();
+    target.replaceChildren();
+  }
+
+  // The future stored form is read straight into lines (readers before writers).
+  {
+    const m = await mountEditor(target, '<p data-line="heading1" data-list="numbered" data-level="0">Title</p><p data-line="plain" data-list="bullet" data-level="1">under</p>', { lines: true });
+    await wait(150);
+    const got = isLines(m.editor) ? settingsShown(m.editor) : "today's editor";
+    if (got !== 'heading1/numbered/0:Title | plain/bullet/1:under') problems.futureForm.push(`read as ${got}`);
+    m.destroy();
+    target.replaceChildren();
+  }
   return problems;
 }
 
@@ -148,12 +197,18 @@ async function runKeyChecks(target) {
     { name: 'Enter on an arrow title makes the first line inside it', lines: [['arrow', 0, 'T‸'], ['none', 1, 'in']], keys: [['Enter']], want: 'plain/none/0/open:T | plain/none/1: | plain/none/1:in' },
     { name: '". " on an arrow title lets out what it held', lines: [['arrow', 0, '‸T'], ['none', 1, 'in']], type: '. ', want: 'plain/none/0:T | plain/none/0:in' },
     { name: 'an arrow made with ">> " has a line to write in', lines: [['none', 0, '‸T']], type: '>> ', want: 'plain/none/0/open:T | plain/none/1:' },
+    { name: 'Enter at the start of a title leaves the title, with an empty line above', lines: [['none', 0, '‸Title', { kind: 'heading1' }]], keys: [['Enter']], want: 'heading1/none/0: | heading1/none/0:Title' },
+    { name: 'Enter in the middle of a title keeps both halves a title', lines: [['none', 0, 'Ti‸tle', { kind: 'heading1' }]], keys: [['Enter']], want: 'heading1/none/0:Ti | heading1/none/0:tle' },
+    { name: 'Backspace beside a closed arrow opens it rather than writing out of sight', lines: [['arrow', 0, 'T', { arrow: 'closed' }], ['none', 1, 'secret'], ['none', 0, '‸']], keys: [['Backspace']], want: 'plain/none/0/open:T | plain/none/1:secret' },
+    { name: 'Tab on a line continuing an item leaves it in the item', lines: [['bullet', 0, 'a'], ['continues', 0, '‸b']], keys: [['Tab']], want: 'plain/bullet/0:a | plain/continues/0:b' },
+    { name: 'lines pasted inside an arrow stay inside it', lines: [['arrow', 0, 'T'], ['none', 1, 'a‸b'], ['none', 1, 'c']], paste: '<p>x</p><p>y</p>', want: 'plain/none/0/open:T | plain/none/1:ax | plain/none/1:yb | plain/none/1:c' },
+    { name: 'lines pasted into a bullet keep the rest of it a bullet', lines: [['bullet', 0, 'a‸b']], paste: '<p>x</p><p>y</p>', want: 'plain/bullet/0:ax | plain/bullet/0:yb' },
     { name: 'a numbered list goes on counting after Enter', lines: [['numbered', 0, 'a‸']], keys: [['Enter']], want: 'plain/numbered/0:a | plain/numbered/0:' }
   ];
   for (const c of cases) {
-    const content = c.lines.map(([list, level, text]) => ({
+    const content = c.lines.map(([list, level, text, extra = {}]) => ({
       type: 'line',
-      attrs: { kind: 'plain', list: list === 'arrow' ? 'none' : list, level, checked: false, start: null, arrow: list === 'arrow' ? 'open' : 'none' },
+      attrs: { kind: 'plain', list: list === 'arrow' ? 'none' : list, level, checked: false, start: null, arrow: list === 'arrow' ? 'open' : 'none', ...extra },
       content: [{ type: 'text', text }]
     }));
     const m = await mountEditor(target, storedFromLines({ type: 'doc', content }), { lines: true });
@@ -162,6 +217,7 @@ async function runKeyChecks(target) {
     m.editor.state.doc.descendants((node, pos) => { if (caret === null && node.isText && node.text.includes('‸')) caret = pos + node.text.indexOf('‸'); });
     m.editor.chain().focus().command(({ tr }) => { tr.delete(caret, caret + 1); return true; }).setTextSelection(caret).run();
     if (c.type) await typeInto(m.editor.view, c.type);
+    if (c.paste) m.editor.view.pasteHTML(c.paste);
     for (const [key, shift] of c.keys || []) {
       press(m.editor.view, key, shift);
       await frame();

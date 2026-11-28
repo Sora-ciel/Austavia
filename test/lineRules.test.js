@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { PLAIN, afterMarker, afterEnter, afterTab, afterBackspace, normaliseLevels, arrowsWithNothingInside, numbers } from '../src/utils/lineRules.js';
+import { PLAIN, afterMarker, afterEnter, afterTab, afterBackspace, normaliseLevels, arrowsWithNothingInside, foldingArrowOf, numbers } from '../src/utils/lineRules.js';
 import { shortcutFor } from '../src/utils/markdownShortcuts.js';
 
 // Asked by Sora, 2026-11-28: writing should follow rules "with a hierarchy
@@ -214,4 +214,38 @@ test('an arrow always holds a line, so one left empty gets one to write in', () 
   assert.deepEqual(arrowsWithNothingInside([line({ arrow: 'open' }), plain, line({ arrow: 'closed', level: 1 }), line({ level: 2 })]), [0]);
   assert.deepEqual(arrowsWithNothingInside([line({ arrow: 'open' })]), [0]);
   assert.deepEqual(arrowsWithNothingInside([line({ arrow: 'open' }), line({ level: 1 })]), []);
+});
+
+// From the final review, 2026-11-28: Enter away from a line's end, Tab on a
+// line continuing an item, and a fold hiding the caret.
+test('Enter at the start of a line makes an empty line above it and leaves the line as it was', () => {
+  const r = afterEnter(line({ kind: 'heading1', list: 'numbered', start: 3 }), { empty: false, atStart: true });
+  assert.deepEqual(r, { above: line({ kind: 'heading1', list: 'numbered', start: 3 }), keeps: line({ kind: 'heading1', list: 'numbered' }) });
+});
+
+test('Enter at the start of an arrow title puts the empty line above the arrow', () => {
+  assert.deepEqual(afterEnter(line({ arrow: 'open', kind: 'heading2' }), { empty: false, atStart: true }).above, line({ kind: 'heading2' }));
+});
+
+test('Enter in the middle of a line keeps both halves what the line was', () => {
+  assert.deepEqual(afterEnter(line({ kind: 'heading1' }), { empty: false, atEnd: false }), { split: line({ kind: 'heading1' }) });
+  assert.deepEqual(afterEnter(line({ list: 'checkbox', checked: true, start: null }), { empty: false, atEnd: false }), { split: line({ list: 'checkbox' }) });
+});
+
+test('Enter in the middle of an arrow title moves the rest inside the arrow', () => {
+  assert.deepEqual(afterEnter(line({ arrow: 'open' }), { empty: false, atEnd: false }), { split: line({ level: 1 }) });
+});
+
+test('Tab on a line that continues an item leaves it where it is', () => {
+  const b = line({ list: 'continues' });
+  assert.deepEqual(afterTab(b, { shift: false }), b);
+});
+
+test('a line inside a closed arrow is found under the arrow that hides it', () => {
+  const lines = [line({ arrow: 'closed' }), line({ level: 1 }), line({ arrow: 'closed', level: 1 }), line({ level: 2 }), plain];
+  assert.equal(foldingArrowOf(lines, 1), 0);
+  assert.equal(foldingArrowOf(lines, 3), 0);
+  assert.equal(foldingArrowOf(lines, 4), -1);
+  assert.equal(foldingArrowOf([line({ arrow: 'open' }), line({ arrow: 'closed', level: 1 }), line({ level: 2 })], 2), 1);
+  assert.equal(foldingArrowOf([line({ arrow: 'closed' }), line({ list: 'bullet', level: 1 }), line({ list: 'bullet', level: 2 })], 2), 0);
 });

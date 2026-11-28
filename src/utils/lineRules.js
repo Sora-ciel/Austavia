@@ -85,9 +85,22 @@ export function afterMarker(line, found, { lineHasObjects = false, nextLevel = n
 
 /**
  * Rule 7, Enter. `{ split }` is the line Enter makes after this one;
- * `{ becomes }` is what an empty line turns into instead of splitting.
+ * `{ becomes }` is what an empty line turns into instead of splitting;
+ * `{ above, keeps }` (Enter at the start of a line with writing) is an
+ * empty line put above it, and what the line itself keeps. Away from the
+ * end, both halves stay what the line was (the final review, 2026-11-28:
+ * Enter at the start of a title made the title plain writing).
  */
-export function afterEnter(line, { empty }) {
+export function afterEnter(line, { empty, atStart = false, atEnd = true }) {
+  if (!empty && atStart) {
+    // The empty line above takes the line's place -- its numbering restart
+    // included -- and an arrow stays with its title.
+    return {
+      above: { ...line, arrow: 'none', checked: false },
+      keeps: { ...line, start: null }
+    };
+  }
+  if (!empty && !atEnd && line.arrow === 'none') return { split: { ...line, start: null, checked: false } };
   if (empty) {
     if (line.list !== 'none' && line.level > 0) {
       return { becomes: { ...line, level: line.level - 1, start: null, checked: false } };
@@ -110,7 +123,9 @@ export function afterEnter(line, { empty }) {
 
 /** Rule 7, Tab and Shift+Tab: a list line moves one level in or out. */
 export function afterTab(line, { shift }) {
-  if (line.list === 'none') return line;
+  // A line continuing an item belongs to it: moved in, it would have no
+  // item to sit under (the final review, 2026-11-28).
+  if (line.list === 'none' || line.list === 'continues') return line;
   const level = Math.max(0, line.level + (shift ? -1 : 1));
   return level === line.level ? line : { ...line, level };
 }
@@ -187,9 +202,10 @@ export function normaliseLevels(lines) {
         item = (above.level || 0) === level && above.list !== 'none';
         break;
       }
-      if (!item) next = { ...line, list: 'none', level: plainLevelAt(out.concat([line]), i, level) };
+      if (!item) next = { ...line, list: 'none', level: plainLevelAt(out, i, level) };
     } else {
-      const allowed = plainLevelAt(out.concat([line]), i, level);
+      // plainLevelAt reads only the lines above i, which are `out`.
+      const allowed = plainLevelAt(out, i, level);
       if (allowed !== level) next = { ...line, level: allowed };
     }
     out.push(next);
@@ -210,6 +226,23 @@ export function arrowsWithNothingInside(lines) {
     if (!next || (next.level || 0) <= (line.level || 0)) out.push(i);
   });
   return out;
+}
+
+/**
+ * The closed arrow that hides line `i`, by index, or -1: the outermost one,
+ * which is the one to open so the line can be seen (a caret must never be
+ * where nobody can see it -- the final review, 2026-11-28).
+ */
+export function foldingArrowOf(lines, i) {
+  let found = -1;
+  let level = lines[i]?.level || 0;
+  for (let j = i - 1; j >= 0 && level > 0; j--) {
+    const above = lines[j];
+    if ((above.level || 0) >= level) continue;
+    level = above.level || 0;
+    if (above.arrow === 'closed') found = j;
+  }
+  return found;
 }
 
 /**

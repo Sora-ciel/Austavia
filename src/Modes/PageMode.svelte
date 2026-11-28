@@ -246,7 +246,9 @@
     const block = blocks.find(b => b.id === id);
     // The editor's own writing: the block's copy of it is sent on a delay,
     // flushed by the very blur that brings us here, so it can still be empty.
-    const html = editorOf(id)?.getHTML() ?? block?.content;
+    const editor = editorOf(id);
+    // As stored (src/editor/storedForm.js), not the editor's own view.
+    const html = editor ? (editor.storage?.storedForm?.html?.(editor.state.doc.content) ?? editor.getHTML()) : block?.content;
     if (block && dropsWhenLeft({ madeFromLine: true, html, htmlToText })) {
       dispatch('delete', { id });
     }
@@ -330,8 +332,12 @@
     editor.chain().deleteRange({ from: opened.from, to: opened.to }).run();
     const parts = splitWritingAt(editor, opened.from);
     const where = slashSplit(parts);
-    editor.commands.setContent(where === 'above' ? parts.afterHtml : parts.beforeHtml, { emitUpdate: true });
-    editor.commands.blur();
+    const kept = where === 'above' ? parts.afterHtml : parts.beforeHtml;
+    // Put back as the component puts stored writing in (src/editor/storedForm.js).
+    if (editor.storage?.storedForm?.put) editor.storage.storedForm.put(kept);
+    else editor.commands.setContent(kept, { emitUpdate: true });
+    // A put that today's editor had to take remade the editor; blur that one.
+    (editor.isDestroyed ? editorOf(opened.textId) : editor)?.commands.blur();
     dispatch('insertOnPage', {
       textId: opened.textId,
       where,

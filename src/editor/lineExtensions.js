@@ -14,7 +14,7 @@ import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
-import { numbers, normaliseLevels, arrowsWithNothingInside, PLAIN } from '../utils/lineRules.js';
+import { numbers, normaliseLevels, arrowsWithNothingInside, foldingArrowOf, PLAIN } from '../utils/lineRules.js';
 import { Line, lineSettings, settingsOnView, lineNodeView } from './lineNode.js';
 import { ResizableImage, InlineSeparator, KeptBlock, KeptInline } from './nodes.js';
 import './lineView.css';
@@ -133,11 +133,41 @@ function levelsPlugin() {
   });
 }
 
+const foldsKey = /* @__PURE__ */ new PluginKey('lineFolds');
+
+/**
+ * The caret is never where nobody can see it: when it lands in a line a
+ * closed arrow hides -- Backspace beside a fold, Delete at the end of a
+ * title -- that arrow opens (lineRules.js, foldingArrowOf; the final review,
+ * 2026-11-28).
+ */
+function foldsPlugin() {
+  return new Plugin({
+    key: foldsKey,
+    appendTransaction(transactions, _old, state) {
+      if (!transactions.some(tr => tr.docChanged || tr.selectionSet)) return null;
+      const lines = [];
+      state.doc.forEach(node => lines.push(node.attrs));
+      const at = state.selection.$head.index(0);
+      let tr = null;
+      for (let j = foldingArrowOf(lines, at); j >= 0; j = foldingArrowOf(lines, at)) {
+        lines[j] = { ...lines[j], arrow: 'open' };
+        tr = tr || state.tr;
+        let pos = 0;
+        state.doc.forEach((node, offset, i) => { if (i === j) pos = offset; });
+        tr.setNodeMarkup(pos, undefined, { ...state.doc.child(j).attrs, arrow: 'open' });
+      }
+      return tr;
+    }
+  });
+}
+
 const LineDrawing = /* @__PURE__ */ Extension.create({
   name: 'lineDrawing',
   addProseMirrorPlugins() {
     return [
       levelsPlugin(),
+      foldsPlugin(),
       new Plugin({
         key: linesKey,
         state: {

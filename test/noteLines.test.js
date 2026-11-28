@@ -152,3 +152,34 @@ test('every note, as opened, already has levels it can have, so working them out
     assert.deepEqual(normaliseLevels(attrs), attrs, name);
   }
 });
+
+// From the final review, 2026-11-28.
+test('pasting keeps what converts and makes plain lines only of what does not', async () => {
+  const doc = linesFromPaste({ type: 'doc', content: [...notes.nestedThreeDeep.content, ...notes.quoteInQuote.content] });
+  assert.equal(doc.content[0].attrs.list, 'bullet');
+  assert.equal(doc.content[doc.content.length - 1].attrs.list, 'none');
+  assert.equal(textOf(doc), textOf(notes.nestedThreeDeep) + textOf(notes.quoteInQuote));
+});
+
+test('pasted lines land at the level of the line they are pasted into', async () => {
+  const { placePasted } = await import('../src/utils/noteLines.js');
+  const { PLAIN } = await import('../src/utils/lineRules.js');
+  const pasted = [{ type: 'line', attrs: { ...PLAIN } }, { type: 'line', attrs: { ...PLAIN } }, { type: 'line', attrs: { ...PLAIN, list: 'bullet' } }];
+  // Inside an arrow: plain lines stay inside it.
+  const inArrow = placePasted(pasted, { ...PLAIN, level: 1 }, { openEnd: false });
+  assert.deepEqual(inArrow.map(l => [l.attrs.level, l.attrs.list]), [[1, 'none'], [1, 'none'], [1, 'bullet']]);
+  // In a list item: plain lines continue the item; the last, joined to the
+  // rest of the line, keeps the line's own settings.
+  const inItem = placePasted(pasted, { ...PLAIN, list: 'bullet' }, { openEnd: true });
+  assert.deepEqual(inItem.map(l => [l.attrs.level, l.attrs.list]), [[0, 'continues'], [0, 'continues'], [0, 'bullet']]);
+});
+
+test('opening a long note with many lists takes no longer than one with a single list', () => {
+  const p = text => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+  const many = { type: 'doc', content: Array.from({ length: 2500 }, (_, i) => ({ type: 'orderedList', attrs: { start: 1 + (i % 3), type: null }, content: [{ type: 'listItem', content: [p('a')] }, { type: 'listItem', content: [p('b')] }] })) };
+  const t0 = performance.now();
+  const r = roundTrip(many);
+  const ms = performance.now() - t0;
+  assert.ok(r.ok, r.why);
+  assert.ok(ms < 400, `${Math.round(ms)} ms for 5000 lines in 2500 lists`);
+});
