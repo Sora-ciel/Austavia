@@ -159,6 +159,27 @@ does not fit today's HTML. Design, Sora's answers and the builder check:
 structures decline by design, tested in test/noteLines.test.js: a heading
 inside a quote, a quote inside a quote, a list item that starts with a list.
 
+**Built in Arial Staging, 2026-11-28** (plan
+`docs/superpowers/plans/2026-11-28-line-model.md`): staging and dev builds
+edit notes as lines (src/editor/line*.js, lineStorage.js), saved as today's
+HTML; production builds drop it. The lab has a second grid for lines (306
+squares) and checks for opening, saving, declining, pasting, undo and keys:
+Chromium 663 of 663. **Owed:** the WebKitGTK run of it (`npm run
+lab:markdown:webkit`) -- it could not run while the screen was asleep (one
+animation frame in five seconds) -- and Sora's run in the staging app.
+Known and left: inside a numbered arrow the inside lines start a little left
+of the title's writing; lineView.css ships in production unused.
+
+**Owed, found while building it (2026-11-28): today's editor has two undo
+stacks.** It passes StarterKit `history: false`, but StarterKit 3 calls that
+option `undoRedo`, so TipTap's own undo is still on beside the text history
+(utils/textHistory.js). Ctrl+Z never reaches it -- handleHistoryKeys takes the
+key first -- but a browser's own undo (the Edit menu, a phone keyboard's undo,
+`historyUndo` input events) would step TipTap's stack instead. The line editor
+sets `undoRedo: false`. For today's editor the fix is one word; it was left
+for its own commit because it changes what such an undo does, and that wants
+checking on the phone.
+
 ## The markdown lab, decided 2026-11-27
 
 Markdown in the editor fails in some combinations and pushes writing to the
@@ -939,6 +960,7 @@ list below with what was observed.
 
 | Shipped | What to look for |
 | --- | --- |
+| staging b6 | **The line model** (2026-11-28, Arial Staging only). Every line has its own settings: `# ` then `1. ` on a title gives a numbered title whose number is the title's size; `. ` on a numbered line, then `1. ` on the next, starts at 1 (not 4). Enter on an empty indented list line moves it out one level, at the edge it becomes plain; Tab and Shift+Tab move a list line in and out; Backspace at a list line's start takes its mark off, keeping it under the item above. `>> ` on a title makes an arrow whose title stays a heading or numbered. Opening an old note shows it as before and does not save it; edit one, then open it in production Austavia or on the phone (0.8.702): the same writing, a numbered title's number small there, a heading arrow's title plain there. Settings > Advanced > Markdown lab: Run all, and Copy the red squares if any (663 squares, two grids). |
 | next | **Markdown that holds in every combination** (2026-11-27, the markdown lab: 289 of 289). Undo after a shortcut gives back what was typed, then removes it; `[ ] ` in a bullet list switches it to a checkbox list instead of nesting (the writing no longer moves right); a list's own marker in it stays as typed. **The fold-away arrow**: `>> ` on a line makes it an arrow's title; open or closed is saved in the note, so the other device shows it the same. Check on the phone and the PC, and open a note with an arrow on a device still on 0.8.702: the arrow is kept whole (a marker), not lost. |
 | 0.8.702 staging | **Typing on the phone** (2026-11-25): a long note with dividers and pictures keeps up, no pauses; the caret does not glide on the phone. Measured on the A15 in the recording: keys waiting 92ms -> 2ms. |
 | 0.8.702 staging | **Picture blocks by reference** (2026-11-25): an old folder's picture blocks switch over as it opens and still show; on another device they arrive as links and show there too. |
