@@ -106,9 +106,9 @@ adding a line to the table.
   run on), then rules 1-7 measured. The grid lists each red square's broken
   rule and what was found, and a button replays it slowly on screen.
 - **Where it opens:** `?lab=markdown` in a browser on the dev server or the
-  staging site, and an entry under Settings > Advanced shown only in staging
-  and dev builds (so it opens in the Arial Staging .deb and APK too). Loaded
-  by dynamic import, so production builds do not carry it.
+  staging site, and an entry under Settings > Advanced in staging and dev
+  builds (so it opens in the Arial Staging .deb and APK too). Absent from
+  production builds, not merely hidden (decision 4 below).
 - **Run without a screen:** `npm run lab:markdown` drives the lab in headless
   Chromium against the dev server and prints the red squares, so a change
   can be checked before anyone opens anything. It also types a sample of
@@ -130,14 +130,20 @@ adding a line to the table.
    `data-austavia-node` and listed in `MARKED_HERE` so an older version
    keeps it whole; added to the table as a place and a marker.
 
-## Open questions (Sora's)
+## Decided by Sora, 2026-11-27
 
-1. **The arrow's open or closed state**: part of the note, so every device
-   shows it the same (synced), or per device, as an open Done list is?
-2. **What is typed to make an arrow.** Notion uses `> `, which here is
-   already a quote. Proposed: `>> `.
-3. **Undo after a shortcut** (rule 4): one undo back to the typed characters,
-   as proposed, or one undo removes the whole thing?
+1. **The arrow's open or closed state is saved in the note**, so it syncs
+   and every device shows it the same (the extension's `persist: true`).
+2. **`>> ` makes an arrow.** `> ` stays a quote.
+3. **Undo after a shortcut**: one undo returns the typed characters, marker
+   included, as plain text; a second removes them (rule 4 as written).
+4. **The lab is not in the real Austavia at all** -- not hidden, absent:
+   "so that it doesn't hold space in the real app". Every reference to it
+   sits behind a condition Vite settles at build time
+   (`import.meta.env.MODE !== 'production'`), so a production build drops the
+   lab's code and its Settings entry entirely. Checked by a test that builds
+   for production and finds no trace of the lab in the output -- the
+   behaviour asked for, not only the condition.
 
 ## Left to the builder
 
