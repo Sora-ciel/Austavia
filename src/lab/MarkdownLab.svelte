@@ -86,7 +86,31 @@
     };
   });
 
+  const selectAll = node => { node.focus(); node.select(); };
+
   const summary = r => r.broken.map(b => `${RULES[b.rule]}: ${b.found}`).join('\n');
+
+  /**
+   * Every red square with its reason, as text to paste -- asked 2026-11-27:
+   * tests are done in the app, Arial Staging, so what the app finds has to
+   * be easy to hand over. Copied, or shown selected if copying is refused.
+   */
+  let report = '';
+  let reportCopied = false;
+  async function copyReds() {
+    const reds = Object.values(results).filter(r => !r.pass);
+    report = [
+      `Markdown lab: ${greens} of ${all.length} green · ${navigator.userAgent}`,
+      measures ? `indents: ${Object.entries(measures.indents).map(([k, v]) => `${k} ${v}px`).join(' · ')}` : '',
+      ...reds.map(r => `${r.place} · ${r.marker}\n  ${summary(r).split('\n').join('\n  ')}`)
+    ].filter(Boolean).join('\n');
+    try {
+      await navigator.clipboard.writeText(report);
+      reportCopied = true;
+    } catch {
+      reportCopied = false;
+    }
+  }
 </script>
 
 <main class="lab">
@@ -96,11 +120,18 @@
     <div class="bar">
       <button on:click={run} disabled={running}>{running ? `Running ${done} / ${all.length}` : 'Run all'}</button>
       {#if done && !running}<span>{greens} of {all.length} green</span>{/if}
+      {#if done && !running && greens < all.length}
+        <button on:click={copyReds}>{reportCopied ? 'Copied — paste it in a message' : 'Copy the red squares'}</button>
+      {/if}
       {#if measures}
         <span class="indents">indents: {Object.entries(measures.indents).map(([k, v]) => `${k} ${v}px`).join(' · ')}</span>
       {/if}
     </div>
   </header>
+
+  {#if report && !reportCopied}
+    <textarea class="report" readonly rows="8" use:selectAll>{report}</textarea>
+  {/if}
 
   <div class="grid-wrap">
     <table class="grid">
@@ -173,6 +204,16 @@
   .bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
   .indents { opacity: 0.7; font-size: 0.85em; }
   .grid-wrap { overflow-x: auto; margin-top: 12px; }
+  .report {
+    width: 100%;
+    max-width: 900px;
+    margin-top: 10px;
+    font: 0.8em ui-monospace, monospace;
+    background: var(--app-surface);
+    color: var(--app-text);
+    border: 1px solid var(--app-border);
+    border-radius: 6px;
+  }
   .grid { border-collapse: collapse; }
   .grid th { font-weight: 500; font-size: 0.8em; padding: 2px 4px; white-space: nowrap; }
   .grid th.place { text-align: right; }
