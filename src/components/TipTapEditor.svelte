@@ -1,17 +1,10 @@
 <script>
   import { onMount, onDestroy, createEventDispatcher } from 'svelte';
-  import { Editor, Extension, InputRule, Node as TipTapNode, getHTMLFromFragment } from '@tiptap/core';
-  import StarterKit from '@tiptap/starter-kit';
-  import Placeholder from '@tiptap/extension-placeholder';
-  import Image from '@tiptap/extension-image';
-  import { storePicture, showPicture, keptPicture } from '../utils/pictureStore.js';
+  import { Editor, Extension, InputRule, getHTMLFromFragment } from '@tiptap/core';
+  import { storePicture, keptPicture } from '../utils/pictureStore.js';
   import { attachSmoothCaret } from '../utils/smoothCaret.js';
   let detachCaret = () => {};
-  import { ListItem } from '@tiptap/extension-list-item';
-  // The same package the bullet list already comes from (via StarterKit).
-  import { TaskList, TaskItem } from '@tiptap/extension-list';
-  import { Details, DetailsSummary, DetailsContent } from '@tiptap/extension-details';
-  import { Markdown } from '@tiptap/markdown';
+  import { nestedExtensions } from '../editor/nestedExtensions.js';
   import { storedAs, wrapLooseInline } from '../utils/noteFormat.js';
   import { shortcutFor, markShortcutFor, refusedIn, listSwitch, onlyRemovesMarker } from '../utils/markdownShortcuts.js';
   import { fitSeparatorsTogether } from '../utils/separatorFit.js';
@@ -455,160 +448,6 @@
     });
   }
 
-  // A separator that sits in a line rather than breaking it.
-  //
-  // An <hr> is a block: it takes the whole width and pushes whatever was beside
-  // it onto another line. That is right for a page break on an empty line and
-  // wrong for "a separator on the same line as something else, before or after,
-  // including images", which is what was asked for. So there are two, and
-  // utils/markdownShortcuts.js says which one a given line gets.
-  //
-  // It carries no text and cannot be typed into, which is what `atom` means
-  // here — it behaves as one object to the caret, like a picture does.
-  const InlineSeparator = TipTapNode.create({
-    name: 'inlineSeparator',
-    inline: true,
-    group: 'inline',
-    atom: true,
-    // Selectable, which is what lets a backspace take it: the editor deletes an
-    // atom by selecting it first, and an unselectable one simply refuses to go.
-    // Being easy to get rid of is half the reason it lives on a line at all.
-    selectable: true,
-
-    parseHTML() {
-      return [{ tag: 'span[data-inline-separator]' }];
-    },
-
-    renderHTML() {
-      return ['span', { 'data-inline-separator': '', 'data-austavia-node': 'inlineSeparator', 'data-austavia-inline': '', class: 'tiptap-inline-sep' }];
-    },
-
-    // Drawn by hand because its width is a measurement, not a length.
-    //
-    // It has to start where the writing stopped and finish at the far edge of
-    // the line, and CSS cannot express that: an inline box has no way to ask
-    // for "the rest of the line". Flex would do it and breaks inline text —
-    // every `<strong>` becomes its own flex item and the spaces between them
-    // are dropped. Absolute positioning gets one end or the other, never both:
-    // with `left` at its static position the box shrink-wraps, and with
-    // `left: 0` it starts at the beginning of the line rather than at the text.
-    //
-    // So the room is measured and written on as a width. `ignoreMutation` keeps
-    // the editor from treating that as somebody typing.
-    addNodeView() {
-      return () => {
-        const dom = document.createElement('span');
-        dom.className = 'tiptap-inline-sep';
-        dom.setAttribute('data-inline-separator', '');
-        dom.contentEditable = 'false';
-        drawnSeparators.add(dom);
-        fitSeparatorsSoon();
-
-        return {
-          dom,
-          // Only the width we write on it. Ignoring *everything* also ignores
-          // the browser removing it, so a backspace deleted it on screen, the
-          // editor never heard, and it came straight back on the next redraw.
-          ignoreMutation: (mutation) => mutation.type === 'attributes',
-          destroy() {
-            drawnSeparators.delete(dom);
-          }
-        };
-      };
-    },
-
-    // As markdown (copying, and a task's writing), three dashes: what was
-    // typed and what it reads back as.
-    renderMarkdown() {
-      return '---';
-    }
-  });
-
-  // ── What a newer Austavia wrote ────────────────────────────────────
-  // Asked 2026-10-26: "make something so that new details are still kept even
-  // though a certain version doesn't know what it means yet ... it's an app
-  // that will be used by clients all over the world."
-  //
-  // The editor rebuilds a note from the parts it knows, and drops the rest --
-  // so a note opened and saved on a phone a version behind lost whatever the
-  // newer version had put in it. From here on, every part of a note Austavia
-  // adds carries `data-austavia-node="<name>"` (and `data-austavia-inline` if
-  // it sits in a line), and a part this build does not know by that name is
-  // kept whole: shown as a small marker, carried untouched, written back
-  // exactly as it came. test/keptNodes.test.js holds every part to the rule.
-  //
-  // Parts this build knows by name are parsed by their own rules instead.
-  const MARKED_HERE = new Set(['inlineSeparator', 'details']);
-  const unknownHere = el => (MARKED_HERE.has(el.getAttribute('data-austavia-node')) ? false : null);
-
-  function htmlNode(html, fallbackTag) {
-    if (typeof document === 'undefined' || !html) return [fallbackTag, {}];
-    const template = document.createElement('template');
-    template.innerHTML = html;
-    return template.content.firstElementChild || [fallbackTag, {}];
-  }
-
-  function keptView(inline) {
-    return ({ node }) => {
-      const dom = document.createElement(inline ? 'span' : 'div');
-      dom.className = inline ? 'tiptap-kept tiptap-kept-inline' : 'tiptap-kept';
-      dom.contentEditable = 'false';
-      dom.title = 'Made in a newer version of Austavia. Kept as it is; update to see it.';
-      dom.textContent = inline ? '◆' : '◆ Made in a newer version of Austavia — kept as it is';
-      dom.dataset.keptName = node.attrs.name || '';
-      return { dom, ignoreMutation: () => true };
-    };
-  }
-
-  const keptAttributes = () => ({
-    html: { default: '', parseHTML: el => el.outerHTML, renderHTML: () => ({}) },
-    name: { default: '', parseHTML: el => el.getAttribute('data-austavia-node') || '', renderHTML: () => ({}) }
-  });
-
-  const KeptBlock = TipTapNode.create({
-    name: 'keptBlock',
-    group: 'block',
-    atom: true,
-    selectable: true,
-    addAttributes: keptAttributes,
-    // Above every other rule, so a newer part written as a <p> or a <div> is
-    // not mistaken for a paragraph; and declining the parts this build knows.
-    parseHTML() {
-      return [{ tag: '[data-austavia-node]:not([data-austavia-inline])', priority: 1000, getAttrs: unknownHere }];
-    },
-    renderHTML({ node }) {
-      return htmlNode(node.attrs.html, 'div');
-    },
-    addNodeView() {
-      return keptView(false);
-    },
-    // As markdown, the part exactly as it came: raw HTML, which markdown
-    // carries and reads back by the same rule above.
-    renderMarkdown(node) {
-      return node.attrs?.html || '';
-    }
-  });
-
-  const KeptInline = TipTapNode.create({
-    name: 'keptInline',
-    group: 'inline',
-    inline: true,
-    atom: true,
-    selectable: true,
-    addAttributes: keptAttributes,
-    parseHTML() {
-      return [{ tag: '[data-austavia-node][data-austavia-inline]', priority: 1000, getAttrs: unknownHere }];
-    },
-    renderHTML({ node }) {
-      return htmlNode(node.attrs.html, 'span');
-    },
-    addNodeView() {
-      return keptView(true);
-    },
-    renderMarkdown(node) {
-      return node.attrs?.html || '';
-    }
-  });
 
   // ── A picture is one character ────────────────────────────────────
   // Asked 2026-10-26, taken up 2026-10-29: everything in a note that is not
@@ -740,36 +579,6 @@
     }
   });
 
-  // A list item may begin with anything, not only a paragraph.
-  //
-  // This is what makes a title able to become a list item while staying a
-  // title. The stock rule is `paragraph block*`, so wrapping a heading in a
-  // list is refused outright — which is why typing "- " inside one left the
-  // marker sitting there as text. `- # Title` is ordinary markdown and
-  // round-trips as ordinary markdown; nothing that was valid before stops
-  // being valid.
-  const AnyBlockListItem = ListItem.extend({
-    content: 'block+',
-    // Reading markdown, TipTap turns a heading that starts a list item into
-    // plain writing, as its items must start with a paragraph. These may
-    // start with a heading -- a title made a list was asked for -- so the
-    // item's blocks are read as they are, "- # Title" a heading in the item
-    // (the markdown lab's old-notes check, 2026-11-27). Anything else is
-    // TipTap's own reading.
-    parseMarkdown(token, helpers) {
-      if (token?.type === 'list_item' && token.tokens?.[0]?.type === 'heading') {
-        const read = helpers.parseBlockChildren ?? helpers.parseChildren;
-        return { type: 'listItem', content: read(token.tokens) };
-      }
-      return this.parent?.(token, helpers);
-    }
-  });
-
-  // A checkbox, asked for 2026-10-25: "a checkbox that actually works ... so
-  // that everywhere you can also just add a checkbox". Its content is any block
-  // for the same reason as a list item's above: a title can be a to-do too.
-  // Nested, so a checkbox can sit under another one.
-  const AnyBlockTaskItem = TaskItem.extend({ content: 'block+' }).configure({ nested: true });
 
   /**
    * A picture pasted into a note becomes a picture in the note.
@@ -1027,172 +836,6 @@
     }
   });
 
-  // StarterKit ships no image node, so markdown like ![alt](url) had nothing
-  // to become and silently did nothing. Add the node, and give it a width that
-  // survives save/reload plus a corner handle to drag it to any size.
-  const ResizableImage = Image.extend({
-    addAttributes() {
-      return {
-        ...this.parent?.(),
-        width: {
-          default: null,
-          parseHTML: element => element.getAttribute('width') || element.style.width || null,
-          renderHTML: attributes => {
-            if (!attributes.width) return {};
-            return { width: attributes.width, style: `width: ${attributes.width}` };
-          }
-        },
-        // inline flows with the sentence; left/right float so text wraps
-        // alongside; center puts it on its own centred line.
-        align: {
-          default: 'inline',
-          parseHTML: element => element.getAttribute('data-align') || 'inline',
-          renderHTML: attributes => ({ 'data-align': attributes.align || 'inline' })
-        }
-      };
-    },
-    addNodeView() {
-      return ({ node, editor: view, getPos }) => {
-        const wrap = document.createElement('span');
-        wrap.className = 'tiptap-img-wrap';
-        wrap.dataset.align = node.attrs.align || 'inline';
-
-        // Alignment bar — how the image sits relative to the text around it.
-        const bar = document.createElement('span');
-        bar.className = 'tiptap-img-bar';
-        bar.contentEditable = 'false';
-
-        const setAlign = value => {
-          if (typeof getPos !== 'function') return;
-          const pos = getPos();
-          if (typeof pos !== 'number') return;
-          // Read the node back out of the document rather than using the one
-          // captured when this view was built. That copy is a snapshot: after
-          // a resize it still carries the old width, so aligning would quietly
-          // undo the size, and vice versa.
-          const current = view.view.state.doc.nodeAt(pos);
-          if (!current) return;
-          view.view.dispatch(
-            view.view.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, align: value })
-          );
-        };
-
-        for (const [value, label, title] of [
-          ['inline', '↔', 'In the line of text'],
-          ['left', '⇤', 'Float left, text wraps to the right'],
-          ['center', '↕', 'Centred on its own line'],
-          ['right', '⇥', 'Float right, text wraps to the left']
-        ]) {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          // The glyph is drawn by CSS from data-glyph, not written as text:
-          // text inside the editor's DOM is part of every selection across
-          // the picture, so it was highlighted and copied with it (2026-11-26).
-          btn.dataset.glyph = label;
-          btn.title = title;
-          btn.setAttribute('aria-label', title);
-          btn.className = 'tiptap-img-align';
-          if ((node.attrs.align || 'inline') === value) btn.classList.add('is-active');
-          btn.addEventListener('mousedown', event => {
-            event.preventDefault();
-            event.stopPropagation();
-            setAlign(value);
-          });
-          bar.appendChild(btn);
-        }
-        wrap.appendChild(bar);
-
-        const img = document.createElement('img');
-        // A picture kept by reference is looked up; anything else is used
-        // as it is (utils/pictureStore.js).
-        showPicture(img, node.attrs.src);
-        if (node.attrs.alt) img.alt = node.attrs.alt;
-        if (node.attrs.title) img.title = node.attrs.title;
-        if (node.attrs.width) img.style.width = node.attrs.width;
-        wrap.appendChild(img);
-
-        const handle = document.createElement('span');
-        handle.className = 'tiptap-img-handle';
-        handle.contentEditable = 'false';
-        wrap.appendChild(handle);
-
-        let startX = 0;
-        let startY = 0;
-        let startWidth = 0;
-        let startHeight = 0;
-
-        // Follow whichever axis the pointer actually moved most. Dragging only
-        // rightwards is useless for a right-floated image sitting against the
-        // edge — pulling downwards has to grow it too.
-        const onMove = event => {
-          const dx = event.clientX - startX;
-          const dy = event.clientY - startY;
-          const aspect = startHeight > 0 ? startWidth / startHeight : 1;
-          const next = Math.abs(dy) > Math.abs(dx)
-            ? (startHeight + dy) * aspect
-            : startWidth + dx;
-          img.style.width = `${Math.max(40, Math.round(next))}px`;
-        };
-
-        const onUp = () => {
-          window.removeEventListener('pointermove', onMove);
-          window.removeEventListener('pointerup', onUp);
-          const finalWidth = `${Math.round(img.getBoundingClientRect().width)}px`;
-          if (typeof getPos === 'function') {
-            const pos = getPos();
-            if (typeof pos === 'number') {
-              // Same as above: the live node, not the captured snapshot, so a
-              // resize keeps whatever alignment the image currently has.
-              const current = view.view.state.doc.nodeAt(pos);
-              if (current) {
-                view.view.dispatch(
-                  view.view.state.tr.setNodeMarkup(pos, undefined, {
-                    ...current.attrs,
-                    width: finalWidth
-                  })
-                );
-              }
-            }
-          }
-        };
-
-        handle.addEventListener('pointerdown', event => {
-          event.preventDefault();
-          event.stopPropagation();
-          startX = event.clientX;
-          startY = event.clientY;
-          const rect = img.getBoundingClientRect();
-          startWidth = rect.width;
-          startHeight = rect.height;
-          window.addEventListener('pointermove', onMove);
-          window.addEventListener('pointerup', onUp);
-        });
-
-        return {
-          dom: wrap,
-          // The image is a leaf — let ProseMirror handle every other update.
-          update: updated => {
-            if (updated.type.name !== node.type.name) return false;
-            if (img.dataset.pictureSrc !== updated.attrs.src) showPicture(img, updated.attrs.src);
-            img.style.width = updated.attrs.width || '';
-            const align = updated.attrs.align || 'inline';
-            wrap.dataset.align = align;
-            for (const btn of bar.querySelectorAll('.tiptap-img-align')) {
-              btn.classList.toggle('is-active', btn.title.startsWith('In the line') ? align === 'inline'
-                : btn.title.startsWith('Float left') ? align === 'left'
-                : btn.title.startsWith('Centred') ? align === 'center'
-                : align === 'right');
-            }
-            return true;
-          },
-          destroy: () => {
-            window.removeEventListener('pointermove', onMove);
-            window.removeEventListener('pointerup', onUp);
-          }
-        };
-      };
-    }
-  });
   // Track the last content we pushed into the editor so we don't re-set on our own updates
   let lastPushedContent = null;
 
@@ -1200,42 +843,16 @@
     editor = new Editor({
       element,
       extensions: [
-        // History off: the editor's own would be a second, competing undo
-        // stack that dies with the component. Text history is kept per block
-        // in utils/textHistory.js instead, so it outlives a remount.
-        // The trailing node keeps an empty line at the end, so there is
-        // somewhere to type after a list or a divider -- but not after a
-        // heading: a block that was one heading line grew an empty line the
-        // moment it was tapped, and kept it (reported 2026-11-22, "a big
-        // height margin change" for one line of h1 between two pictures).
-        StarterKit.configure({ history: false, listItem: false, trailingNode: { notAfter: ['heading'] } }),
-        AnyBlockListItem,
-        TaskList,
-        AnyBlockTaskItem,
-        // TipTap's own markdown package (the markdown lab, stage 4, 2026-11-27),
-        // in place of the community tiptap-markdown. Notes are stored as HTML
-        // (markdown collapses runs of empty lines; HTML keeps every one); this
-        // reads the notes stored as markdown before that (utils/noteFormat.js
-        // says which), and gives markdown when copying.
-        Markdown,
-        // inline:true lets an image sit inside a paragraph — after text, between
-        // words, anywhere the caret is — instead of being forced onto its own
-        // full-width line. allowBase64 so pasted data: URLs render too.
-        ResizableImage.configure({ inline: true, allowBase64: true }),
-        InlineSeparator,
-        // The fold-away arrow, TipTap's own (asked 2026-11-27). Open or
-        // closed is saved in the note, so every device shows it the same
-        // (Sora's choice), and it is written with the name an older version
-        // keeps it whole by.
-        Details.configure({ persist: true, HTMLAttributes: { 'data-austavia-node': 'details' } }),
-        DetailsSummary,
-        DetailsContent,
-        KeptBlock,
-        KeptInline,
-        AtomCaret,
-        SlashTrigger,
-        AggregateMarkdown,
-        Placeholder.configure({ placeholder }),
+        // Today's parts, one list for every editor (src/editor/nestedExtensions.js),
+        // and what only an editor someone types into needs.
+        ...nestedExtensions({
+          placeholder,
+          separator: {
+            onDrawn: dom => { drawnSeparators.add(dom); fitSeparatorsSoon(); },
+            onGone: dom => drawnSeparators.delete(dom)
+          },
+          editorOnly: [AtomCaret, SlashTrigger, AggregateMarkdown]
+        }),
       ],
       // An old note stored as markdown is read just after (putStoredContent).
       content: storedAs(content) === 'markdown' ? '' : (content || ''),

@@ -81,12 +81,18 @@ test('keeping them does not make a folder look edited: a round trip is byte-iden
   assert.ok(same(normalizeModeSettings(newer), roundTrip(normalizeModeSettings, newer)));
 });
 
+// The note editor's parts live in src/editor/ (nodes.js defines them,
+// nestedExtensions.js puts them together), one list for every editor.
+const editorParts = () => ['nodes.js', 'nestedExtensions.js']
+  .map(file => readFileSync(new URL(`../src/editor/${file}`, import.meta.url), 'utf8'))
+  .join('\n');
+
 // The note editor: every part of a note Austavia adds carries its name, so a
-// version that does not know it keeps it whole (TipTapEditor's KeptBlock and
-// KeptInline). Checked in a browser on 2026-10-26: a newer block and a newer
+// version that does not know it keeps it whole (src/editor/nodes.js's KeptBlock
+// and KeptInline). Checked in a browser on 2026-10-26: a newer block and a newer
 // inline part come back from getHTML and getMarkdown byte for byte.
 test('every part of a note this version adds carries the name an older version keeps it by', () => {
-  const source = readFileSync(new URL('../src/components/TipTapEditor.svelte', import.meta.url), 'utf8');
+  const source = editorParts();
   const nodes = [...source.matchAll(/const (\w+) = TipTapNode\.create\(\{\s*name: '(\w+)'/g)]
     .map(([, , name]) => name)
     .filter(name => name !== 'keptBlock' && name !== 'keptInline');
@@ -102,7 +108,7 @@ test('the fold-away arrow is written with its name, so an older version keeps it
   // TipTap's own part, not made with TipTapNode.create, so the test above
   // cannot find it: asked 2026-11-27, and the first part of a note to come
   // from outside.
-  const source = readFileSync(new URL('../src/components/TipTapEditor.svelte', import.meta.url), 'utf8');
+  const source = editorParts();
   assert.match(source, /'data-austavia-node': 'details'/);
   const marked = source.match(/const MARKED_HERE = new Set\(\[([^\]]*)\]\)/)[1];
   assert.ok(marked.includes("'details'"));
