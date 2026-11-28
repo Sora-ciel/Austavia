@@ -171,6 +171,20 @@ and four copies against test/fixtures/legacyMarkdown.json, recorded with
 tiptap-markdown. Pasting markdown today only applies marks (bold, italic,
 code); headings and lists pasted stay as typed -- recorded as is.
 
+Small, left by the final review (2026-11-27):
+- Undo and redo read a note's HTML keeping its spaces; opening and sync do
+  not. Double spaces in stored writing show collapsed when it opens and
+  uncollapsed after undoing back to it. Either keep spaces on every path or
+  on none.
+- scripts/checkNoLab.mjs: `new URL().pathname` breaks on a path with spaces
+  or a Windows drive (use fileURLToPath), and it throws without a clear
+  message when dist/ is missing.
+- The arrow's button has no visible keyboard focus (`all: unset`): a
+  `:focus-visible` outline in currentColor.
+- `![alt](url)` typed in an arrow's title is not refused (TipTap's picture
+  rule; a title holds text only). Not in the lab yet.
+- `editorForLab` is exported in production builds too (harmless).
+
 ## Confirmed by Sora, 2026-11-22
 
 - Signing in and out on a device holding an untouched starter folder: no
