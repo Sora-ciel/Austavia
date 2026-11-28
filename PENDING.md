@@ -151,7 +151,7 @@ stages and open questions: `docs/superpowers/specs/2026-11-27-markdown-lab-desig
 The fold-away arrow is its last stage.
 
 **First grid, 2026-11-27: 49 of 256 green; the same day, 256 of 256**
-(`npm run lab:markdown -- --keys 24`; real key presses agree with the lab's
+(`npm run lab:markdown -- --keys 24`, 340 squares after the final review; real key presses agree with the lab's
 typing, every "after a picture" square included). What was wrong: undo took
 a shortcut's result and its typing in one step, and lost the space after
 it; TipTap's own line rules fired before ours and toggled -- a list's own

@@ -12,7 +12,7 @@
   import { TaskList, TaskItem } from '@tiptap/extension-list';
   import { Details, DetailsSummary, DetailsContent } from '@tiptap/extension-details';
   import { Markdown } from 'tiptap-markdown';
-  import { shortcutFor, markShortcutFor, refusedIn } from '../utils/markdownShortcuts.js';
+  import { shortcutFor, markShortcutFor, refusedIn, listSwitch, onlyRemovesMarker } from '../utils/markdownShortcuts.js';
   import { fitSeparatorsTogether } from '../utils/separatorFit.js';
   import { imagesFrom, hasImage } from '../utils/pastedImages.js';
   import { pasteKind } from '../utils/pasteIntent.js';
@@ -295,6 +295,14 @@
       : getHTMLFromFragment(typed.content, editor.schema);
     if (typeof value !== 'string') return;
     recordText(historyKey, value, applied.from + applied.text.length);
+    breakTextStep(historyKey);
+    // And the result its own step too, so writing on straight after it --
+    // "# Hello" without a pause -- is not folded into the shortcut: one undo
+    // takes "Hello", the next gives back "# " (the final review, 2026-11-27).
+    // Recorded at once, not after a pause: this runs once the transaction is
+    // applied, so the editor already holds the result, and letters typed
+    // straight after it must find the step already broken.
+    sendUpdate();
     breakTextStep(historyKey);
   }
 
@@ -837,8 +845,6 @@
     return true;
   }
 
-  const LIST_TYPES = ['bulletList', 'orderedList', 'taskList'];
-
   /**
    * Whose shortcuts are on. TipTap's own rules for lines -- heading, lists,
    * checkbox, quote, code block, divider -- are off, so a line marker has one
@@ -876,27 +882,27 @@
             let lineHasObjects = false;
             $from.parent.forEach(child => { if (!child.isText) lineHasObjects = true; });
             if (refusedIn(found.kind, ancestors, { lineHasObjects })) return null;
-            const inList = ancestors.find(type => LIST_TYPES.includes(type));
-            // Another kind of list switches: the line leaves the list it is in
-            // first, or the new list would be put inside the old one -- which
-            // pushed the writing right by both indents (the markdown lab).
-            // Lifted before the marker is deleted: the other way round, the
-            // lift found nothing to lift and failed without a word. Only
-            // between a checkbox list and the others, whose items differ:
-            // bullet and numbered share theirs, and the toggle switches the
-            // innermost list in place -- lifting there switched the outer one.
-            const itemOf = type => (type === 'taskList' ? 'taskItem' : 'listItem');
-            const switching = inList && LIST_TYPES.includes(found.kind) && itemOf(inList) !== itemOf(found.kind);
-            const run = switching
+            // How it is carried out is decided in markdownShortcuts.js, where a
+            // test can reach it (listSwitch, onlyRemovesMarker); this only does it.
+            // Between a checkbox list and the others the line is lifted out of
+            // its list -- before the marker is deleted, or the lift finds
+            // nothing to lift and fails without a word -- and wrapped in the
+            // new one, never toggled.
+            const listMove = listSwitch(found.kind, ancestors);
+            const run = listMove
               ? chain()
-                  .liftListItem(itemOf(inList))
+                  .liftListItem(listMove.lift)
                   .command(({ tr }) => { tr.delete(tr.mapping.map(range.from), tr.mapping.map(range.to)); return true; })
               : chain().deleteRange(range);
-            // Already the heading asked for: only the marker goes. Setting it
-            // again finds nothing to change, and TipTap then clears the line
-            // out of its list to make room -- a heading in a list left it.
             const line = $from.parent;
-            if (found.kind === 'heading' && line.type.name === 'heading' && line.attrs.level === found.level) {
+            if (onlyRemovesMarker(found, { type: line.type.name, level: line.attrs.level })) {
+              run.run();
+              return;
+            }
+            if (listMove) {
+              run.wrapInList(listMove.wrap);
+              if (found.kind === 'orderedList' && found.start > 1) run.updateAttributes('orderedList', { start: found.start });
+              if (found.kind === 'taskList' && found.checked) run.updateAttributes('taskItem', { checked: true });
               run.run();
               return;
             }

@@ -116,7 +116,7 @@ const indentOf = (types, indents) =>
   types.reduce((sum, t) => sum + (indents[t] ?? 0), 0);
 
 /** Types `text` one character at a time through the editor's text input. */
-async function typeInto(view, text, { slow = false } = {}) {
+export async function typeInto(view, text, { slow = false } = {}) {
   for (const ch of text) {
     const { from, to } = view.state.selection;
     const handled = view.someProp('handleTextInput', f => f(view, from, to, ch, () => view.state.tr.insertText(ch, from, to)));
@@ -125,7 +125,7 @@ async function typeInto(view, text, { slow = false } = {}) {
   }
 }
 
-function undoKey(view) {
+export function undoKey(view) {
   view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true }));
 }
 

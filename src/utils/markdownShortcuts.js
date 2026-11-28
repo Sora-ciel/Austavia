@@ -131,14 +131,18 @@ const RULES = [
   },
   {
     kind: 'codeBlock',
-    pattern: new RegExp(`${BLOCK_START}\\s*\`\`\`([a-z]*)\\s$`),
+    // ``` or ~~~, both markdown's code fences (~~~ was TipTap's own rule
+    // until its line rules were turned off, 2026-11-27).
+    pattern: new RegExp(`${BLOCK_START}\\s*(?:\`\`\`|~~~)([a-z]*)\\s$`),
     extra: (match) => ({ language: match[1] || null })
   },
   {
     // Anywhere on the line, not only on an empty one, and a picture counts as
     // something it can follow.
     kind: 'horizontalRule',
-    pattern: new RegExp(`${BOUNDARY}(?:---|___|\\*\\*\\*)$`),
+    // —- too: some keyboards turn --- into a long dash and a dash as it is
+    // typed, which TipTap's own rule knew (turned off 2026-11-27).
+    pattern: new RegExp(`${BOUNDARY}(?:---|—-|___|\\*\\*\\*)$`),
     extra: () => ({})
   }
 ];
@@ -258,9 +262,38 @@ export function refusedIn(kind, ancestors = [], { lineHasObjects = false } = {})
   // An arrow's title holds text only (asked 2026-11-27): nothing turns it
   // into another kind of line, and a line with a picture or a divider in it
   // cannot become one.
-  if (ancestors.includes('detailsSummary') && LINE_KINDS.has(kind)) return true;
+  if (ancestors.includes('detailsSummary') && (LINE_KINDS.has(kind) || kind === 'horizontalRule')) return true;
   if (kind === 'details') return lineHasObjects;
   if (kind === 'blockquote') return ancestors.includes('blockquote');
   if (LIST_KINDS.has(kind)) return ancestors.find(type => LIST_KINDS.has(type)) === kind;
   return false;
+}
+
+const ITEM_OF = { bulletList: 'listItem', orderedList: 'listItem', taskList: 'taskItem' };
+
+/**
+ * How a list marker typed in a line already in another kind of list is
+ * carried out, or null when the editor's own toggle does it.
+ *
+ * Bullet and numbered lists share their items, and the toggle switches the
+ * innermost list in place. A checkbox list's items are another kind, so the
+ * line leaves its list (`lift`) and is wrapped in the new one (`wrap`) --
+ * wrapped, never toggled: lifted out of a checkbox list nested in a bullet
+ * item, the line sits in that bullet item, and the toggle read "already a
+ * bullet list" and took it out of both (the final review of the markdown
+ * lab, 2026-11-27).
+ */
+export function listSwitch(target, ancestors = []) {
+  const inList = ancestors.find(type => type in ITEM_OF);
+  if (!inList || !(target in ITEM_OF) || ITEM_OF[inList] === ITEM_OF[target]) return null;
+  return { lift: ITEM_OF[inList], wrap: target };
+}
+
+/**
+ * Whether a shortcut only has its marker to remove: a heading already at the
+ * level typed. Setting it again found nothing to change, and the editor then
+ * cleared the line out of its list to make room (the markdown lab).
+ */
+export function onlyRemovesMarker(found, line) {
+  return found?.kind === 'heading' && line?.type === 'heading' && line.level === found.level;
 }

@@ -240,3 +240,38 @@ test('an arrow\'s title holds text only: line markers typed in it stay as typed'
   assert.equal(refusedIn('bulletList', ['detailsSummary', 'details']), true);
   assert.equal(refusedIn('details', ['paragraph', 'detailsContent', 'details']), false, 'an arrow inside an arrow is fine');
 });
+
+// Found by the final review of the markdown lab, 2026-11-27. What the editor
+// does with a shortcut in a list is decided here, not in the editor, so a
+// test can reach it (CLAUDE.md).
+import { listSwitch, onlyRemovesMarker } from '../src/utils/markdownShortcuts.js';
+
+test('a checkbox line in a list nested in a bullet item becomes a bullet, not plain writing', () => {
+  // Lifted out of its checkbox list, the line sat in the outer bullet item,
+  // and the editor's toggle then read "already a bullet list" and took it out.
+  // So it is wrapped in the new list, never toggled.
+  assert.deepEqual(listSwitch('bulletList', ['paragraph', 'taskItem', 'taskList', 'listItem', 'bulletList']), { lift: 'taskItem', wrap: 'bulletList' });
+  assert.deepEqual(listSwitch('taskList', ['paragraph', 'listItem', 'bulletList', 'taskItem', 'taskList']), { lift: 'listItem', wrap: 'taskList' });
+});
+
+test('bullet and numbered switch in place: nothing to lift', () => {
+  assert.equal(listSwitch('orderedList', ['paragraph', 'listItem', 'bulletList']), null);
+  assert.equal(listSwitch('bulletList', ['paragraph']), null, 'not in a list');
+});
+
+test('a heading already at the level typed only loses its marker', () => {
+  assert.equal(onlyRemovesMarker({ kind: 'heading', level: 2 }, { type: 'heading', level: 2 }), true);
+  assert.equal(onlyRemovesMarker({ kind: 'heading', level: 1 }, { type: 'heading', level: 2 }), false);
+  assert.equal(onlyRemovesMarker({ kind: 'heading', level: 2 }, { type: 'paragraph' }), false);
+});
+
+test('a divider typed in an arrow\'s title stays as typed', () => {
+  assert.equal(refusedIn('horizontalRule', ['detailsSummary', 'details']), true);
+  assert.equal(refusedIn('horizontalRule', ['paragraph', 'detailsContent', 'details']), false);
+});
+
+test('the shortcuts TipTap\'s own rules gave still work: ~~~ for code, a long dash and a dash for a divider', () => {
+  // Some keyboards turn "---" into "—-" as it is typed.
+  assert.equal(shortcutFor('~~~ ')?.kind, 'codeBlock');
+  assert.equal(shortcutFor('—-')?.kind, 'horizontalRule');
+});

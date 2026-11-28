@@ -22,10 +22,10 @@ import { shortcutFor, markShortcutFor } from '../src/utils/markdownShortcuts.js'
 
 const doc = (...content) => ({ type: 'doc', content });
 
-test('every marker meets every place: 17 places by 17 markers', () => {
-  assert.equal(PLACES.length, 17);
+test('every marker meets every place: 20 places by 17 markers', () => {
+  assert.equal(PLACES.length, 20);
   assert.equal(MARKERS.length, 17);
-  assert.equal(squares().length, 289);
+  assert.equal(squares().length, 340);
 });
 
 test('every place says where the caret goes, once', () => {
@@ -122,4 +122,17 @@ test('back to plain inside an arrow leaves the line in the arrow', () => {
   const e = expectedFor('insideArrow', 'backslash');
   assert.ok(containsShape(doc({ type: 'details', content: [{ type: 'detailsSummary' }, { type: 'detailsContent', content: [{ type: 'paragraph' }] }] }), e.shape));
   assert.ok(!containsShape(doc({ type: 'paragraph' }), e.shape));
+});
+
+test('a checkbox line in a list nested in a bullet item becomes a bullet list inside that item', () => {
+  // Found by the final review, 2026-11-27.
+  const e = expectedFor('taskInBullet', 'bullet');
+  assert.equal(e.outcome, 'applies');
+  assert.ok(containsShape(doc({ type: 'bulletList', content: [{ type: 'listItem', content: [{ type: 'paragraph' }, { type: 'bulletList', content: [{ type: 'listItem', content: [{ type: 'paragraph' }] }] }] }] }), e.shape));
+});
+
+test('in an arrow\'s title only marks apply; line markers and dividers stay as typed', () => {
+  assert.equal(expectedFor('arrowTitle', 'separator').outcome, 'refused');
+  assert.equal(expectedFor('arrowTitle', 'h1').outcome, 'refused');
+  assert.equal(expectedFor('arrowTitle', 'bold').outcome, 'applies');
 });

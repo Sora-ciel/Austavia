@@ -84,6 +84,10 @@ if (args.includes('--legacy')) {
     for (const problem of got.arrow) console.log(`  ${problem}`);
     console.log(got.arrow.length ? `${got.arrow.length} problems` : 'holds');
     legacyDiffers += got.arrow.length;
+    console.log('\nwriting on straight after a shortcut is its own undo step:');
+    for (const problem of got.undoAfterWord) console.log(`  ${problem}`);
+    console.log(got.undoAfterWord.length ? `${got.undoAfterWord.length} problems` : 'holds');
+    legacyDiffers += got.undoAfterWord.length;
   }
 }
 

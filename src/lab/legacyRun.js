@@ -6,7 +6,7 @@
  * Staging and dev builds only.
  */
 import { Slice } from '@tiptap/pm/model';
-import { mountEditor } from './labRun.js';
+import { mountEditor, typeInto, undoKey } from './labRun.js';
 
 const frame = () => new Promise(r => requestAnimationFrame(() => r()));
 
@@ -34,6 +34,7 @@ export async function runLegacy(fixtures, target) {
     m.destroy();
   }
   out.arrow = await arrowRemembers(target);
+  out.undoAfterWord = await undoAfterWord(target);
   return out;
 }
 
@@ -63,5 +64,29 @@ async function arrowRemembers(target) {
   if (closed?.classList.contains('is-open')) problems.push('read back, the closed arrow opened');
   if (!closed?.querySelector('[data-type="detailsContent"]')?.hidden) problems.push('read back closed, its writing is not hidden');
   back.destroy();
+  return problems;
+}
+
+/**
+ * Asked 2026-11-27: after a shortcut, one undo gives back what was typed.
+ * And writing on straight after it is its own step (found by the final
+ * review): "# Hello" typed without a pause, one undo takes "Hello", the
+ * next gives back "# " as text, the next the empty line.
+ */
+async function undoAfterWord(target) {
+  const problems = [];
+  const m = await mountEditor(target, '<p></p>');
+  const { view } = m.editor;
+  m.editor.commands.focus('end');
+  await typeInto(view, '# Hello');
+  await frame(); await frame();
+  await new Promise(r => setTimeout(r, 120));
+  const text = () => view.state.doc.textContent;
+  const heading = () => view.state.doc.firstChild?.type.name === 'heading';
+  undoKey(view); await frame();
+  if (!(heading() && text() === '')) problems.push(`one undo gave ${heading() ? 'a heading' : 'a line'} "${text()}", wanted an empty heading`);
+  undoKey(view); await frame();
+  if (text().replace(/\s+$/, '') !== '#' || heading()) problems.push(`two undos gave "${text()}", wanted "# " as text`);
+  m.destroy();
   return problems;
 }

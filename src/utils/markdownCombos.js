@@ -64,6 +64,9 @@ export const PLACES = [
   { id: 'nestedList', label: 'a list inside a list', html: `<ul><li><p>Outer</p><ul><li><p>${CARET}Inner</p></li></ul></li></ul>`, path: ['bulletList', 'listItem', 'bulletList', 'listItem'], block: 'paragraph', lineStart: true },
   { id: 'headingInList', label: 'a heading inside a list', html: `<ul><li><h2>${CARET}Title</h2></li></ul>`, path: ['bulletList', 'listItem'], block: 'heading', level: 2, lineStart: true },
   { id: 'afterBold', label: 'after bold writing', html: `<p><strong>Bold</strong> ${CARET}</p>`, path: [], block: 'paragraph', lineStart: false },
+  { id: 'taskInBullet', label: 'a checkbox list inside a bullet item', html: `<ul><li><p>Outer</p><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>${CARET}Task</p></li></ul></li></ul>`, path: ['bulletList', 'listItem', 'taskList', 'taskItem'], block: 'paragraph', lineStart: true },
+  { id: 'bulletInTask', label: 'a bullet list inside a checkbox item', html: `<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Outer</p><ul><li><p>${CARET}Item</p></li></ul></li></ul>`, path: ['taskList', 'taskItem', 'bulletList', 'listItem'], block: 'paragraph', lineStart: true },
+  { id: 'arrowTitle', label: "an arrow's title", html: `<details open data-austavia-node="details"><summary>${CARET}Title</summary><div data-type="detailsContent"><p>Inside</p></div></details>`, path: ['details'], block: 'detailsSummary', lineStart: true },
   { id: 'insideArrow', label: 'inside an arrow', html: `<details open data-austavia-node="details"><summary>Title</summary><div data-type="detailsContent"><p>${CARET}Inside</p></div></details>`, path: ['details', 'detailsContent'], block: 'paragraph', lineStart: true }
 ];
 
@@ -111,6 +114,15 @@ function lineMarker(place, kind) {
   if (!place.lineStart) return REFUSED;
   const kept = line(place); // what the line is now, kept inside what it becomes
 
+  // The same rules the editor follows (markdownShortcuts.js, refusedIn),
+  // before anything is decided: the marker of the list or quote the line is
+  // already in, anything in code or in an arrow's title, stays as typed.
+  const ancestors = [place.block, ...[...place.path].reverse()];
+  // In the editor's names: heading1-3 are all 'heading', a ticked checkbox a 'taskList'.
+  const list = kind === 'taskListChecked' ? 'taskList' : kind.startsWith('heading') ? 'heading' : kind;
+  const lineHasObjects = place.html.includes(LAB_PICTURE) || place.html.includes('data-inline-separator');
+  if (refusedIn(list, ancestors, { lineHasObjects })) return REFUSED;
+
   if (kind.startsWith('heading')) {
     return applies(wrap(place.path, { type: 'heading', attrs: { level: Number(kind.slice(-1)) } }));
   }
@@ -123,12 +135,6 @@ function lineMarker(place, kind) {
   }
   if (kind === 'codeBlock') return applies(wrap(place.path, { type: 'codeBlock' }));
 
-  // The same rule the editor follows (markdownShortcuts.js): the marker of
-  // the list or quote the line is already in stays as typed.
-  const ancestors = [place.block, ...[...place.path].reverse()];
-  const list = kind === 'taskListChecked' ? 'taskList' : kind;
-  const lineHasObjects = place.html.includes(LAB_PICTURE) || place.html.includes('data-inline-separator');
-  if (refusedIn(list, ancestors, { lineHasObjects })) return REFUSED;
 
   if (kind === 'details') {
     return applies(wrap(place.path, {
@@ -165,6 +171,7 @@ export function expectedFor(placeId, markerId) {
     return applies(wrap(place.path, line(place, [{ type: 'text', text, marks: [{ type: MARK_TEXT[marker.kind] }] }])));
   }
   if (marker.kind === 'separator') {
+    if (refusedIn('horizontalRule', [place.block, ...[...place.path].reverse()])) return REFUSED;
     return applies(wrap(place.path, line(place, [{ type: 'inlineSeparator' }])));
   }
   return lineMarker(place, marker.kind);
