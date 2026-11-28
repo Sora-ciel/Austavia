@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { PLAIN, afterMarker, afterEnter, afterTab, afterBackspace, normaliseLevels, arrowsWithNothingInside, foldingArrowOf, numbers } from '../src/utils/lineRules.js';
+import { PLAIN, afterMarker, afterEnter, afterTab, afterBackspace, normaliseLevels, arrowsWithNothingInside, foldingArrowOf, afterArrowPress, numbers } from '../src/utils/lineRules.js';
 import { shortcutFor } from '../src/utils/markdownShortcuts.js';
 
 // Asked by Sora, 2026-11-28: writing should follow rules "with a hierarchy
@@ -248,4 +248,29 @@ test('a line inside a closed arrow is found under the arrow that hides it', () =
   assert.equal(foldingArrowOf(lines, 4), -1);
   assert.equal(foldingArrowOf([line({ arrow: 'open' }), line({ arrow: 'closed', level: 1 }), line({ level: 2 })], 2), 1);
   assert.equal(foldingArrowOf([line({ arrow: 'closed' }), line({ list: 'bullet', level: 1 }), line({ list: 'bullet', level: 2 })], 2), 0);
+});
+
+// Asked by Sora, 2026-11-28: an arrow made a moment ago "doesn't close or
+// open back" -- the caret was still inside it, so closing it hid the caret and
+// the arrow opened again at once. Pressing the arrow is what was meant: the
+// caret goes to the title rather than the arrow refusing to close.
+test('pressing an arrow closes it even when the caret is inside, and the caret moves to its title', () => {
+  const lines = [line({ arrow: 'open' }), line({ level: 1 }), plain];
+  assert.deepEqual(afterArrowPress(lines, 0, 1), { arrow: 'closed', caretLine: 0 });
+});
+
+test('pressing an arrow leaves the caret where it is when closing does not hide it', () => {
+  const lines = [line({ arrow: 'open' }), line({ level: 1 }), plain];
+  assert.deepEqual(afterArrowPress(lines, 0, 2), { arrow: 'closed', caretLine: 2 });
+  assert.deepEqual(afterArrowPress(lines, 0, 0), { arrow: 'closed', caretLine: 0 });
+});
+
+test('pressing a closed arrow opens it and leaves the caret alone', () => {
+  const lines = [line({ arrow: 'closed' }), line({ level: 1 }), plain];
+  assert.deepEqual(afterArrowPress(lines, 0, 2), { arrow: 'open', caretLine: 2 });
+});
+
+test('closing an inner arrow inside a closed-over outer one moves the caret to the arrow that hides it', () => {
+  const lines = [line({ arrow: 'open' }), line({ arrow: 'open', level: 1 }), line({ level: 2 })];
+  assert.deepEqual(afterArrowPress(lines, 1, 2), { arrow: 'closed', caretLine: 1 });
 });

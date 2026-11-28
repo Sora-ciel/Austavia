@@ -246,6 +246,19 @@ export function foldingArrowOf(lines, i) {
 }
 
 /**
+ * Pressing line `i`'s arrow: it opens or closes, and if closing it would hide
+ * the caret (on `caretLine`), the caret goes to the title of the arrow now
+ * hiding it -- otherwise the caret being out of sight opens the arrow again
+ * at once, and an arrow just written in would not close (Sora, 2026-11-28).
+ */
+export function afterArrowPress(lines, i, caretLine) {
+  const arrow = lines[i]?.arrow === 'closed' ? 'open' : 'closed';
+  const after = lines.map((l, j) => (j === i ? { ...l, arrow } : l));
+  const hiding = foldingArrowOf(after, caretLine);
+  return { arrow, caretLine: hiding >= 0 ? hiding : caretLine };
+}
+
+/**
  * Rule 6, the number each line shows (null for a line with none).
  * Numbered lines at the same level count 1, 2, 3; a deeper line does not
  * interrupt the count; a line with `start` begins it again there; a line at

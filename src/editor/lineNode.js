@@ -16,7 +16,8 @@
  * nothing writes yet -- readers before writers.
  */
 import { Node as TipTapNode } from '@tiptap/core';
-import { PLAIN } from '../utils/lineRules.js';
+import { TextSelection } from '@tiptap/pm/state';
+import { PLAIN, afterArrowPress } from '../utils/lineRules.js';
 
 const KINDS = new Set(['plain', 'heading1', 'heading2', 'heading3', 'heading4', 'heading5', 'heading6', 'quote']);
 const LISTS = new Set(['none', 'bullet', 'numbered', 'checkbox', 'continues']);
@@ -66,6 +67,31 @@ function changeAt(editor, getPos, change) {
 }
 
 /**
+ * A line's arrow pressed: it opens or closes, and a caret it would hide goes
+ * to the title hiding it (lineRules.js, afterArrowPress), so the arrow is not
+ * opened again at once to show the caret.
+ */
+function pressArrow(editor, getPos) {
+  if (typeof getPos !== 'function' || !editor.isEditable) return;
+  const pos = getPos();
+  const { state } = editor;
+  const node = typeof pos === 'number' ? state.doc.nodeAt(pos) : null;
+  if (!node) return;
+  const lines = [];
+  state.doc.forEach(child => lines.push(child.attrs));
+  const i = state.doc.resolve(pos).index(0);
+  const caretLine = state.selection.$head.index(0);
+  const decided = afterArrowPress(lines, i, caretLine);
+  const tr = state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, arrow: decided.arrow });
+  if (decided.caretLine !== caretLine) {
+    let end = 0;
+    tr.doc.forEach((child, offset, j) => { if (j === decided.caretLine) end = offset + 1 + child.content.size; });
+    tr.setSelection(TextSelection.create(tr.doc, end));
+  }
+  editor.view.dispatch(tr);
+}
+
+/**
  * How a block of a lines document is drawn: its mark (an arrow, a bullet, a
  * number, a checkbox) beside its writing, inside the line so it takes the
  * line's size. Lines and code (`code: true`) both.
@@ -104,7 +130,7 @@ export function lineNodeView({ code = false } = {}) {
         arrowButton.addEventListener('mousedown', event => {
           event.preventDefault();
           event.stopPropagation();
-          changeAt(editor, getPos, attrs => ({ arrow: attrs.arrow === 'closed' ? 'open' : 'closed' }));
+          pressArrow(editor, getPos);
         });
         mark.prepend(arrowButton);
       } else if (a.arrow === 'none' && arrowButton) {

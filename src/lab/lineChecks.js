@@ -203,6 +203,8 @@ async function runKeyChecks(target) {
     { name: 'Tab on a line continuing an item leaves it in the item', lines: [['bullet', 0, 'a'], ['continues', 0, '‸b']], keys: [['Tab']], want: 'plain/bullet/0:a | plain/continues/0:b' },
     { name: 'lines pasted inside an arrow stay inside it', lines: [['arrow', 0, 'T'], ['none', 1, 'a‸b'], ['none', 1, 'c']], paste: '<p>x</p><p>y</p>', want: 'plain/none/0/open:T | plain/none/1:ax | plain/none/1:yb | plain/none/1:c' },
     { name: 'lines pasted into a bullet keep the rest of it a bullet', lines: [['bullet', 0, 'a‸b']], paste: '<p>x</p><p>y</p>', want: 'plain/bullet/0:ax | plain/bullet/0:yb' },
+    // Sora, 2026-11-28: an arrow just written in would not close.
+    { name: 'an arrow closes when pressed with the caret inside it', lines: [['arrow', 0, 'T'], ['none', 1, 'in‸']], pressArrow: true, want: 'plain/none/0/closed:T | plain/none/1:in' },
     { name: 'a numbered list goes on counting after Enter', lines: [['numbered', 0, 'a‸']], keys: [['Enter']], want: 'plain/numbered/0:a | plain/numbered/0:' }
   ];
   for (const c of cases) {
@@ -220,6 +222,10 @@ async function runKeyChecks(target) {
     if (c.paste) m.editor.view.pasteHTML(c.paste);
     for (const [key, shift] of c.keys || []) {
       press(m.editor.view, key, shift);
+      await frame();
+    }
+    if (c.pressArrow) {
+      m.component.editorForLab().view.dom.querySelector('.line-arrow').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
       await frame();
     }
     await wait(100);
