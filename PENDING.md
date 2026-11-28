@@ -141,6 +141,15 @@ Built and seen working in a browser; to confirm on the phone:
   was found above it. Judged by the click's path now (playerClicks.js);
   the timeline's room 5px each side (was 12, into the buttons). To confirm.
 
+## The markdown lab, decided 2026-11-27
+
+Markdown in the editor fails in some combinations and pushes writing to the
+right in others. Decided: stay on TipTap, use its official parts where they
+exist, and build a lab in Arial Staging that types every marker into every
+place and checks seven rules, then fix until every square is green. Design,
+stages and open questions: `docs/superpowers/specs/2026-11-27-markdown-lab-design.md`.
+The fold-away arrow is its last stage.
+
 ## Confirmed by Sora, 2026-11-22
 
 - Signing in and out on a device holding an untouched starter folder: no
