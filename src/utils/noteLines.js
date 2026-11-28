@@ -264,3 +264,27 @@ export function roundTrip(nested) {
   if (!sameLines(first.doc, again.doc)) return { ok: false, why: 'the lines changed when written back' };
   return { ok: true, doc: first.doc };
 }
+
+// ── Pasting ──────────────────────────────────────────────────────────
+
+/**
+ * What is pasted, as lines: converted as opening a note is, and when it will
+ * not convert, as plain lines with every word kept (the design's calls) --
+ * a paste never loses writing to a structure lines cannot hold.
+ */
+export function linesFromPaste(nested) {
+  const converted = linesFrom(nested);
+  if (converted.doc) return converted.doc;
+  const out = [];
+  const visit = node => {
+    if (node.type === 'paragraph' || node.type === 'heading' || node.type === 'detailsSummary') {
+      out.push(lineOf({ ...PLAIN }, node.content));
+    } else if (OTHER_BLOCKS.has(node.type)) {
+      out.push(withContent({ type: node.type, attrs: { ...(node.attrs || {}), ...PLAIN, kind: node.type === 'codeBlock' ? 'code' : 'plain' } }, node.content));
+    } else {
+      (node.content || []).forEach(visit);
+    }
+  };
+  (nested?.content || []).forEach(visit);
+  return { type: 'doc', content: out.length ? out : [{ type: 'line', attrs: { ...PLAIN } }] };
+}

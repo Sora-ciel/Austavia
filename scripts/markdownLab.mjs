@@ -101,11 +101,14 @@ if (args.includes('--legacy')) {
 
 let linesBroken = 0;
 if (linesOnly || args.includes('--lines')) {
-  const { sizes, time } = await page.evaluate(() => window.__markdownLab.lines.check());
+  const { sizes, time, editor } = await page.evaluate(() => window.__markdownLab.lines.check());
   console.log(`\nlines: ${sizes.marks - sizes.broken.length} of ${sizes.marks} marks at their line's size`);
   for (const b of sizes.broken) console.log(`  ${b}`);
   console.log(`  ${time.lines} lines: converted in ${time.convert} ms, opened in ${time.open} ms, drawn in ${time.firstFrame} ms`);
-  linesBroken = sizes.broken.length;
+  const editorProblems = Object.entries(editor).flatMap(([check, list]) => list.map(p => `${check}: ${p}`));
+  console.log(editorProblems.length ? `  in the editor: ${editorProblems.length} problems` : '  in the editor: opening, saving, declining, pasting and undo hold');
+  for (const p of editorProblems) console.log(`    ${p}`);
+  linesBroken = sizes.broken.length + editorProblems.length;
 }
 
 if (errors.length) console.log('\npage errors:', errors.slice(0, 5));

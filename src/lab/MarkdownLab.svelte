@@ -10,6 +10,7 @@
   import { runSquare, measureIndents, mountEditor } from './labRun.js';
   import { runLegacy } from './legacyRun.js';
   import { LINE_NOTES, mountLines, checkMarkSizes, timeLongNote } from './linesLab.js';
+  import { runLineChecks } from './lineChecks.js';
   import { linesFrom } from '../utils/noteLines.js';
   import fixtures from '../../test/fixtures/nestedNotes.json';
 
@@ -79,13 +80,17 @@
     linesShown = null;
     const sizes = await checkMarkSizes(linesStage);
     const time = await timeLongNote(linesStage);
+    const editor = await runLineChecks(stage);
+    const editorProblems = Object.entries(editor).flatMap(([check, list]) => list.map(p => `${check}: ${p}`));
     linesReport = [
       `${sizes.marks - sizes.broken.length} of ${sizes.marks} marks at their line's size`,
       ...sizes.broken,
-      `${time.lines} lines: converted in ${time.convert} ms, opened in ${time.open} ms, drawn in ${time.firstFrame} ms`
+      `${time.lines} lines: converted in ${time.convert} ms, opened in ${time.open} ms, drawn in ${time.firstFrame} ms`,
+      editorProblems.length ? `in the editor: ${editorProblems.length} problems` : 'in the editor: opening, saving, declining, pasting and undo hold',
+      ...editorProblems
     ].join('\n');
     showLines();
-    return { sizes, time };
+    return { sizes, time, editor };
   }
 
   onMount(() => {

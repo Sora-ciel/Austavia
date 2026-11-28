@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { linesFrom, nestedFrom, sameLines, roundTrip } from '../src/utils/noteLines.js';
+import { linesFrom, nestedFrom, sameLines, roundTrip, linesFromPaste } from '../src/utils/noteLines.js';
 
 // The line model, stage A (Sora, 2026-11-28): notes stay stored as today's
 // HTML "for lower versions, and new versions will use the newer way", so an
@@ -130,4 +130,16 @@ test('sameLines tells a changed line from an unchanged one', () => {
   assert.ok(sameLines(a, b));
   b.content[1].attrs.list = 'bullet';
   assert.ok(!sameLines(a, b));
+});
+
+test('pasting what lines cannot hold keeps every word, as plain lines', () => {
+  for (const name of Object.keys(declines)) {
+    const doc = linesFromPaste(notes[name]);
+    assert.equal(textOf(doc), textOf(notes[name]), name);
+    assert.ok(doc.content.every(line => line.attrs.level === 0 && line.attrs.list === 'none'), name);
+  }
+});
+
+test('pasting what lines can hold converts it as opening a note does', () => {
+  assert.deepEqual(linesFromPaste(notes.nestedThreeDeep), linesFrom(notes.nestedThreeDeep).doc);
 });

@@ -19,11 +19,11 @@ import { Line, lineSettings, settingsOnView } from './lineNode.js';
 import { ResizableImage, InlineSeparator, KeptBlock, KeptInline } from './nodes.js';
 import './lineView.css';
 
-const LinesDocument = TipTapNode.create({ name: 'doc', topNode: true, content: 'block+' });
+const LinesDocument = /* @__PURE__ */ TipTapNode.create({ name: 'doc', topNode: true, content: 'block+' });
 
 // Code is one block holding several lines of text, the one kind that is not
 // per line (the design's calls); nothing inside it is markdown.
-const LineCode = TipTapNode.create({
+const LineCode = /* @__PURE__ */ TipTapNode.create({
   name: 'codeBlock',
   group: 'block',
   content: 'text*',
@@ -41,7 +41,7 @@ const LineCode = TipTapNode.create({
   }
 });
 
-const LineDivider = TipTapNode.create({
+const LineDivider = /* @__PURE__ */ TipTapNode.create({
   name: 'horizontalRule',
   group: 'block',
   atom: true,
@@ -56,13 +56,13 @@ const LineDivider = TipTapNode.create({
   }
 });
 
-const LineKeptBlock = KeptBlock.extend({
+const LineKeptBlock = /* @__PURE__ */ KeptBlock.extend({
   addAttributes() {
     return { ...this.parent?.(), ...lineSettings() };
   }
 });
 
-const linesKey = new PluginKey('lineNumbersAndFolds');
+const linesKey = /* @__PURE__ */ new PluginKey('lineNumbersAndFolds');
 
 /** The number each line shows and the lines a closed arrow hides. */
 export function lineDecorations(doc) {
@@ -81,7 +81,7 @@ export function lineDecorations(doc) {
   return DecorationSet.create(doc, decorations);
 }
 
-const LineDrawing = Extension.create({
+const LineDrawing = /* @__PURE__ */ Extension.create({
   name: 'lineDrawing',
   addProseMirrorPlugins() {
     return [

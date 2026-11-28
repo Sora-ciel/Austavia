@@ -65,7 +65,7 @@ function changeAt(editor, getPos, change) {
   editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...change(node.attrs) }));
 }
 
-export const Line = TipTapNode.create({
+export const Line = /* @__PURE__ */ TipTapNode.create({
   name: 'line',
   group: 'block',
   content: 'inline*',

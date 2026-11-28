@@ -16,6 +16,25 @@ import { Details, DetailsSummary, DetailsContent } from '@tiptap/extension-detai
 import { Markdown } from '@tiptap/markdown';
 import { AnyBlockListItem, AnyBlockTaskItem, ResizableImage, InlineSeparator, KeptBlock, KeptInline } from './nodes.js';
 
+/**
+ * The arrow, with its title's kind: a heading or quote title (the line
+ * model, decided by Sora 2026-11-28) is written as data-title-kind, which an
+ * older version does not know and skips, showing a plain title and keeping
+ * the rest of the note.
+ */
+const TitledDetails = Details.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      titleKind: {
+        default: null,
+        parseHTML: el => el.getAttribute('data-title-kind') || null,
+        renderHTML: attrs => (attrs.titleKind ? { 'data-title-kind': attrs.titleKind } : {})
+      }
+    };
+  }
+});
+
 export function nestedExtensions({ placeholder, separator = {}, editorOnly = [] } = {}) {
   return [
     // History off: the editor's own would be a second, competing undo
@@ -45,7 +64,7 @@ export function nestedExtensions({ placeholder, separator = {}, editorOnly = [] 
     // closed is saved in the note, so every device shows it the same
     // (Sora's choice), and it is written with the name an older version
     // keeps it whole by.
-    Details.configure({ persist: true, HTMLAttributes: { 'data-austavia-node': 'details' } }),
+    TitledDetails.configure({ persist: true, HTMLAttributes: { 'data-austavia-node': 'details' } }),
     DetailsSummary,
     DetailsContent,
     KeptBlock,

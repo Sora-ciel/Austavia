@@ -5,6 +5,8 @@
   import { attachSmoothCaret } from '../utils/smoothCaret.js';
   let detachCaret = () => {};
   import { nestedExtensions } from '../editor/nestedExtensions.js';
+  import { lineExtensions } from '../editor/lineExtensions.js';
+  import { linesForStored, linesForHistory, storedFromLines, markdownFromLines, lineClipboard } from '../editor/lineStorage.js';
   import { storedAs, wrapLooseInline } from '../utils/noteFormat.js';
   import { shortcutFor, markShortcutFor, refusedIn, listSwitch, onlyRemovesMarker } from '../utils/markdownShortcuts.js';
   import { fitSeparatorsTogether } from '../utils/separatorFit.js';
@@ -48,6 +50,20 @@
    * (`slashKey`); the menu itself is the page's.
    */
   export let slash = false;
+  /**
+   * The line editor (the line model, 2026-11-28): every line has its own
+   * settings, and the note is still stored as today's HTML. Staging and dev
+   * builds only until Sora has confirmed it there -- settled at build time,
+   * so production keeps today's editor -- and never a task's one-line editor.
+   * A note that would not come back with the same lines opens in today's
+   * editor instead, unchanged. `lines={false}` is for the markdown lab, which
+   * also checks today's editor, still there for those notes.
+   */
+  export let lines = true;
+  // Each use of it reads import.meta.env.MODE first, written out each time:
+  // settled at build time, so a production build drops the line editor (a
+  // constant declared here was not folded, and the bundle kept it all).
+  let lineMode = false;
 
   const dispatch = createEventDispatcher();
 
@@ -85,7 +101,7 @@
     const value =
       emit === 'markdown'
         ? (editor.getMarkdown?.() ?? editor.getHTML())
-        : editor.getHTML();
+        : storedValue(editor.state.doc);
     // Tracked in the same format we emit, so the reactive push below can tell
     // "the parent echoed our own value back" from a real change.
     lastPushedContent = value;
@@ -95,6 +111,11 @@
     // changes that room. Measuring it forces a layout, so it is done just
     // before the next frame, for the lines written on (fitChangedLinesSoon).
     fitChangedLinesSoon();
+  }
+
+  /** A document as the HTML it is stored as: lines go back to today's form. */
+  function storedValue(doc) {
+    return import.meta.env.MODE !== 'production' && lineMode ? storedFromLines(doc.toJSON()) : getHTMLFromFragment(doc.content, editor.schema);
   }
 
   // Where two versions of the text first differ. Undoing an insertion diverges
@@ -286,7 +307,7 @@
     const typed = EditorState.create({ doc: transaction.before }).tr.insertText(applied.text, applied.from, applied.to).doc;
     const value = emit === 'markdown'
       ? editor.markdown?.serialize?.(typed.toJSON())
-      : getHTMLFromFragment(typed.content, editor.schema);
+      : storedValue(typed);
     if (typeof value !== 'string') return;
     recordText(historyKey, value, applied.from + applied.text.length);
     breakTextStep(historyKey);
@@ -308,6 +329,13 @@
    * `htmlOptions` are for HTML only (keeping spaces, for undo).
    */
   function putStoredContent(value, htmlOptions = {}, options = {}) {
+    if (import.meta.env.MODE !== 'production' && lineMode) {
+      // This editor's own steps and downloads checked already
+      // (applyIncomingContent): as lines, every word kept whatever the shape.
+      const preserveWhitespace = Boolean(htmlOptions.parseOptions?.preserveWhitespace);
+      editor.commands.setContent(linesForHistory(value, { preserveWhitespace }), options);
+      return;
+    }
     if (storedAs(value) !== 'markdown' || !editor?.markdown) {
       editor.commands.setContent(value, { ...htmlOptions, ...options });
       return;
@@ -320,6 +348,7 @@
   /** The plain text a copy carries: markdown, from TipTap's own writer. */
   function copiedAsMarkdown(slice) {
     try {
+      if (import.meta.env.MODE !== 'production' && lineMode) return markdownFromLines({ type: 'doc', content: slice.content.toJSON() || [] }).replace(/\s+$/, '');
       const text = editor?.markdown?.serialize?.({ type: 'doc', content: slice.content.toJSON() || [] });
       // Without the blank lines the editor's own empty last line leaves at
       // the end of a whole note copied.
@@ -839,23 +868,30 @@
   // Track the last content we pushed into the editor so we don't re-set on our own updates
   let lastPushedContent = null;
 
-  onMount(() => {
+  /**
+   * The editor for `value`: the line editor when lines can hold the note,
+   * today's otherwise (see `lines` above). Made again, today's, when writing
+   * arriving later cannot be held as lines (applyIncomingContent).
+   */
+  function makeEditor(value) {
+    const opened = import.meta.env.MODE !== 'production' && lines && variant !== 'inline' && emit === 'html' && storedAs(value) !== 'markdown'
+      ? linesForStored(value || '')
+      : null;
+    lineMode = Boolean(opened?.doc);
+    const separator = {
+      onDrawn: dom => { drawnSeparators.add(dom); fitSeparatorsSoon(); },
+      onGone: dom => drawnSeparators.delete(dom)
+    };
     editor = new Editor({
       element,
-      extensions: [
-        // Today's parts, one list for every editor (src/editor/nestedExtensions.js),
-        // and what only an editor someone types into needs.
-        ...nestedExtensions({
-          placeholder,
-          separator: {
-            onDrawn: dom => { drawnSeparators.add(dom); fitSeparatorsSoon(); },
-            onGone: dom => drawnSeparators.delete(dom)
-          },
-          editorOnly: [AtomCaret, SlashTrigger, AggregateMarkdown]
-        }),
-      ],
+      // The parts, one list for every editor (src/editor/), and what only an
+      // editor someone types into needs. The line editor's markers are its
+      // own (lineRules.js), not today's AggregateMarkdown.
+      extensions: import.meta.env.MODE !== 'production' && lineMode
+        ? lineExtensions({ placeholder, separator, editorOnly: [AtomCaret, SlashTrigger] })
+        : nestedExtensions({ placeholder, separator, editorOnly: [AtomCaret, SlashTrigger, AggregateMarkdown] }),
       // An old note stored as markdown is read just after (putStoredContent).
-      content: storedAs(content) === 'markdown' ? '' : (content || ''),
+      content: import.meta.env.MODE !== 'production' && lineMode ? opened.doc : (storedAs(value) === 'markdown' ? '' : (value || '')),
       enableInputRules: SHORTCUTS_ON,
       editorProps: {
         attributes: { class: 'tiptap-inner', spellcheck: 'false' },
@@ -865,6 +901,9 @@
         // Copying gives markdown as the plain text, as it did with the old
         // markdown package -- pasted into another app, a list is still a list.
         clipboardTextSerializer: copiedAsMarkdown,
+        // Copied as today's HTML, and pasted HTML read as today's then made
+        // lines (src/editor/lineStorage.js).
+        ...(import.meta.env.MODE !== 'production' && lineMode ? lineClipboard(() => editor.schema) : {}),
       },
       onUpdate({ transaction }) {
         recordTypedBeforeShortcut(transaction);
@@ -896,10 +935,14 @@
     // An old note stored as markdown, read now that the editor can read it --
     // quietly: opening a note is not an edit, and announcing it would save and
     // sync every old note the moment it was looked at.
-    if (storedAs(content) === 'markdown') putStoredContent(content, {}, { emitUpdate: false });
+    if (!lineMode && storedAs(value) === 'markdown') putStoredContent(value, {}, { emitUpdate: false });
     // Austavia's own caret: the letters' height, gliding as you write
     // (utils/smoothCaret.js, asked 2026-11-17).
     detachCaret = attachSmoothCaret(editor, element);
+  }
+
+  onMount(() => {
+    makeEditor(content);
     lastPushedContent = content;
     initTextHistory(historyKey, content || '');
     // Put the reader back where they were, once there is somewhere to put them.
@@ -990,7 +1033,21 @@
     const wasAt = pendingScroll || wrapEl?.scrollTop || 0;
     // Laid out whole again for the new writing, so its heights are real.
     wrapEl?.classList.remove('skip-offscreen');
-    putStoredContent(next || '');
+    if (import.meta.env.MODE !== 'production' && lineMode) {
+      // Quietly, as opening is: a download is not an edit here, and writing it
+      // back in this editor's markup would save and sync it again. Writing
+      // lines cannot hold opens in today's editor, unchanged.
+      const arrived = linesForStored(next || '');
+      if (arrived.doc) {
+        editor.commands.setContent(arrived.doc, { emitUpdate: false });
+      } else {
+        detachCaret();
+        editor.destroy();
+        makeEditor(next || '');
+      }
+    } else {
+      putStoredContent(next || '');
+    }
     // Sent now rather than in fifty milliseconds, for the reason written up in
     // applyHistory: the three lines below were written to run after the update
     // setContent emits, and that ordering is what turns a note stored as legacy

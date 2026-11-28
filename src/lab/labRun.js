@@ -32,13 +32,13 @@ function labPicture() {
 
 let counter = 0;
 /** A real TipTapEditor in `target`, set to `html`. */
-export async function mountEditor(target, html) {
+export async function mountEditor(target, html, { lines = false } = {}) {
   const historyKey = `markdown-lab-${++counter}`;
-  const component = mount(LabEditor, { target, props: { content: html, historyKey } });
+  const component = mount(LabEditor, { target, props: { content: html, historyKey, lines } });
   await tick();
   await frame();
   const editor = component.editorForLab();
-  return { editor, historyKey, destroy: () => unmount(component) };
+  return { editor, historyKey, component, destroy: () => unmount(component) };
 }
 
 // Text with nothing between blocks: the editor's own empty last line and the

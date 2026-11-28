@@ -60,6 +60,11 @@ def finished(obj, res):
             for b in broken:
                 print(f"  {b}")
             print(f"  {time['lines']} lines: converted in {time['convert']} ms, opened in {time['open']} ms, drawn in {time['firstFrame']} ms")
+            problems = [f"{check}: {p}" for check, found in lines.get('editor', {}).items() for p in found]
+            print(f"  in the editor: {len(problems)} problems" if problems else '  in the editor: opening, saving, declining, pasting and undo hold')
+            for p in problems:
+                print(f"    {p}")
+            broken = broken + problems
         result['code'] = 1 if reds or broken else 0
     Gtk.main_quit()
 
