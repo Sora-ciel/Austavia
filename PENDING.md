@@ -157,8 +157,19 @@ a shortcut's result and its typing in one step, and lost the space after
 it; TipTap's own line rules fired before ours and toggled -- a list's own
 marker took the line out of it, a checkbox list went inside a bullet list
 (the "moves right": 72.8px instead of 47.2px), `## ` on a heading in a list
-took it out of the list. Left: stages 4 (TipTap's own markdown package) and
-5 (the fold-away arrow).
+took it out of the list. The fold-away arrow (stage 5) is in: 289 of 289,
+with a check that an arrow closed with its button reads back closed.
+
+Left: **stage 4, TipTap's own markdown package** (@tiptap/markdown, installed
+and recorded against but not swapped in). It reads and writes only through
+parts with markdown hooks, from 3.7; the editor's StarterKit, list, heading,
+quote and code parts are 3.0.7 with none, while @tiptap/core is 3.29.2. The
+swap needs every TipTap part updated to 3.29.2 first -- waiting for Sora's
+OK, as it is a wider download than was approved. When it goes ahead: npm
+run lab:markdown -- --legacy compares ten old markdown notes, five pastes
+and four copies against test/fixtures/legacyMarkdown.json, recorded with
+tiptap-markdown. Pasting markdown today only applies marks (bold, italic,
+code); headings and lists pasted stay as typed -- recorded as is.
 
 ## Confirmed by Sora, 2026-11-22
 
@@ -880,6 +891,7 @@ list below with what was observed.
 
 | Shipped | What to look for |
 | --- | --- |
+| next | **Markdown that holds in every combination** (2026-11-27, the markdown lab: 289 of 289). Undo after a shortcut gives back what was typed, then removes it; `[ ] ` in a bullet list switches it to a checkbox list instead of nesting (the writing no longer moves right); a list's own marker in it stays as typed. **The fold-away arrow**: `>> ` on a line makes it an arrow's title; open or closed is saved in the note, so the other device shows it the same. Check on the phone and the PC, and open a note with an arrow on a device still on 0.8.702: the arrow is kept whole (a marker), not lost. |
 | 0.8.702 staging | **Typing on the phone** (2026-11-25): a long note with dividers and pictures keeps up, no pauses; the caret does not glide on the phone. Measured on the A15 in the recording: keys waiting 92ms -> 2ms. |
 | 0.8.702 staging | **Picture blocks by reference** (2026-11-25): an old folder's picture blocks switch over as it opens and still show; on another device they arrive as links and show there too. |
 | 0.8.702 staging | **Screenshot of a long note** (2026-11-25): the whole note, to the end (off-screen paragraphs are laid out for it). |

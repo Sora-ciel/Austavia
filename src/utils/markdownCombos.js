@@ -24,6 +24,8 @@
  *   as one (markdownShortcuts.js, BLOCK_START). After writing it is refused.
  * - It combines with what the line already is: a heading typed in a list item
  *   is a heading inside that item, a list typed on a heading keeps the heading.
+ * - Back to plain (`\\ `, `. `) lifts a line out of lists and quotes; an
+ *   arrow keeps its lines.
  * - The marker of the list or quote you are already in is refused -- the
  *   editor's toggle would otherwise take you *out* of it, which nobody typing
  *   "- " in a bullet list means.
@@ -61,7 +63,8 @@ export const PLACES = [
   { id: 'afterSeparator', label: 'after a divider', html: `<p>Before ${SEP}${CARET}</p>`, path: [], block: 'paragraph', lineStart: true },
   { id: 'nestedList', label: 'a list inside a list', html: `<ul><li><p>Outer</p><ul><li><p>${CARET}Inner</p></li></ul></li></ul>`, path: ['bulletList', 'listItem', 'bulletList', 'listItem'], block: 'paragraph', lineStart: true },
   { id: 'headingInList', label: 'a heading inside a list', html: `<ul><li><h2>${CARET}Title</h2></li></ul>`, path: ['bulletList', 'listItem'], block: 'heading', level: 2, lineStart: true },
-  { id: 'afterBold', label: 'after bold writing', html: `<p><strong>Bold</strong> ${CARET}</p>`, path: [], block: 'paragraph', lineStart: false }
+  { id: 'afterBold', label: 'after bold writing', html: `<p><strong>Bold</strong> ${CARET}</p>`, path: [], block: 'paragraph', lineStart: false },
+  { id: 'insideArrow', label: 'inside an arrow', html: `<details open data-austavia-node="details"><summary>Title</summary><div data-type="detailsContent"><p>${CARET}Inside</p></div></details>`, path: ['details', 'detailsContent'], block: 'paragraph', lineStart: true }
 ];
 
 export const MARKERS = [
@@ -73,6 +76,7 @@ export const MARKERS = [
   { id: 'task', typed: '[ ] ', kind: 'taskList' },
   { id: 'taskChecked', typed: '[x] ', kind: 'taskListChecked' },
   { id: 'quote', typed: '> ', kind: 'blockquote' },
+  { id: 'arrow', typed: '>> ', kind: 'details' },
   { id: 'code3', typed: '``` ', kind: 'codeBlock' },
   { id: 'separator', typed: '---', kind: 'separator' },
   { id: 'bold', typed: '**bold**', kind: 'bold' },
@@ -83,7 +87,7 @@ export const MARKERS = [
   { id: 'dot', typed: '. ', kind: 'paragraph' }
 ];
 
-export const INDENTING_KINDS = new Set(['bulletList', 'orderedList', 'taskList', 'taskListChecked', 'blockquote', 'codeBlock']);
+export const INDENTING_KINDS = new Set(['bulletList', 'orderedList', 'taskList', 'taskListChecked', 'blockquote', 'codeBlock', 'details']);
 
 const LISTS = { bulletList: 'listItem', orderedList: 'listItem', taskList: 'taskItem', taskListChecked: 'taskItem' };
 const MARK_TEXT = { bold: 'bold', italic: 'italic', strike: 'strike', code: 'code' };
@@ -110,14 +114,29 @@ function lineMarker(place, kind) {
   if (kind.startsWith('heading')) {
     return applies(wrap(place.path, { type: 'heading', attrs: { level: Number(kind.slice(-1)) } }));
   }
-  if (kind === 'paragraph') return applies({ type: 'paragraph' });
+  // Back to plain lifts the line out of lists and quotes, but an arrow keeps
+  // its lines: it holds many, and lifting one out of the middle would split
+  // it in two.
+  if (kind === 'paragraph') {
+    const inArrow = place.path.lastIndexOf('detailsContent');
+    return applies(wrap(inArrow >= 0 ? place.path.slice(0, inArrow + 1) : [], { type: 'paragraph' }));
+  }
   if (kind === 'codeBlock') return applies(wrap(place.path, { type: 'codeBlock' }));
 
   // The same rule the editor follows (markdownShortcuts.js): the marker of
   // the list or quote the line is already in stays as typed.
   const ancestors = [place.block, ...[...place.path].reverse()];
   const list = kind === 'taskListChecked' ? 'taskList' : kind;
-  if (refusedIn(list, ancestors)) return REFUSED;
+  const lineHasObjects = place.html.includes(LAB_PICTURE) || place.html.includes('data-inline-separator');
+  if (refusedIn(list, ancestors, { lineHasObjects })) return REFUSED;
+
+  if (kind === 'details') {
+    return applies(wrap(place.path, {
+      type: 'details',
+      attrs: { open: true },
+      content: [{ type: 'detailsSummary' }, { type: 'detailsContent', content: [{ type: 'paragraph' }] }]
+    }));
+  }
 
   if (kind === 'blockquote') return applies(wrap([...place.path, 'blockquote'], kept));
 

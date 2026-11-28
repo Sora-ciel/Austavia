@@ -220,3 +220,23 @@ test('nothing is markdown inside code', () => {
   assert.equal(refusedIn('heading', ['codeBlock']), true);
   assert.equal(refusedIn('bold', ['codeBlock']), true);
 });
+
+// Asked 2026-11-27: "we should be able to add in tiptap those kind of arrows,
+// that make it possible to close a paragraph or open the arrow to show all the
+// writing inside" -- and `>> ` makes one (Sora's choice; `> ` stays a quote).
+test('>> makes a fold-away arrow, and > is still a quote', () => {
+  assert.equal(shortcutFor('>> ')?.kind, 'details');
+  assert.equal(shortcutFor('> ')?.kind, 'blockquote');
+});
+
+test('a line holding a picture or a divider cannot become an arrow: >> stays as typed', () => {
+  // An arrow's title holds text only.
+  assert.equal(refusedIn('details', ['paragraph'], { lineHasObjects: true }), true);
+  assert.equal(refusedIn('details', ['paragraph'], { lineHasObjects: false }), false);
+});
+
+test('an arrow\'s title holds text only: line markers typed in it stay as typed', () => {
+  assert.equal(refusedIn('heading', ['detailsSummary', 'details']), true);
+  assert.equal(refusedIn('bulletList', ['detailsSummary', 'details']), true);
+  assert.equal(refusedIn('details', ['paragraph', 'detailsContent', 'details']), false, 'an arrow inside an arrow is fine');
+});

@@ -80,6 +80,10 @@ if (args.includes('--legacy')) {
       }
     }
     console.log(legacyDiffers ? `${legacyDiffers} differ` : 'all as recorded');
+    console.log('\nan arrow remembers whether it is open, in the note:');
+    for (const problem of got.arrow) console.log(`  ${problem}`);
+    console.log(got.arrow.length ? `${got.arrow.length} problems` : 'holds');
+    legacyDiffers += got.arrow.length;
   }
 }
 

@@ -117,6 +117,14 @@ const RULES = [
     extra: (match) => ({ start: Number(match[1]) || 1 })
   },
   {
+    // A fold-away arrow: the line becomes its title, with a line inside.
+    // Asked 2026-11-27, `>> ` chosen by Sora -- `> ` stays a quote, so this
+    // comes before it.
+    kind: 'details',
+    pattern: new RegExp(`${BLOCK_START}\\s*>>\\s$`),
+    extra: () => ({})
+  },
+  {
     kind: 'blockquote',
     pattern: new RegExp(`${BLOCK_START}\\s*>\\s$`),
     extra: () => ({})
@@ -235,13 +243,23 @@ const LIST_KINDS = new Set(['bulletList', 'orderedList', 'taskList']);
  * is plain text, stable, rather than something half-done. Two kinds:
  *
  * - Inside code nothing is markdown.
+ * - An arrow's title: it holds text only, so no line marker applies in it,
+ *   and a line holding a picture or a divider cannot become one
+ *   (`lineHasObjects`).
  * - The marker of the list or quote the line is already in. The editor's
  *   toggle took the line *out* of it, which nobody typing "- " in a bullet
  *   list means. Only the innermost list counts: "- " in a bullet list nested
  *   in a numbered one is refused, "1. " there switches it.
  */
-export function refusedIn(kind, ancestors = []) {
+const LINE_KINDS = new Set(['heading', 'bulletList', 'orderedList', 'taskList', 'blockquote', 'codeBlock', 'details', 'paragraph']);
+
+export function refusedIn(kind, ancestors = [], { lineHasObjects = false } = {}) {
   if (ancestors.includes('codeBlock')) return true;
+  // An arrow's title holds text only (asked 2026-11-27): nothing turns it
+  // into another kind of line, and a line with a picture or a divider in it
+  // cannot become one.
+  if (ancestors.includes('detailsSummary') && LINE_KINDS.has(kind)) return true;
+  if (kind === 'details') return lineHasObjects;
   if (kind === 'blockquote') return ancestors.includes('blockquote');
   if (LIST_KINDS.has(kind)) return ancestors.find(type => LIST_KINDS.has(type)) === kind;
   return false;

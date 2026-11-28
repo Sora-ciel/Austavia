@@ -92,7 +92,8 @@ const INDENT_FIXTURES = {
   orderedList: '<ol><li><p>x</p></li></ol>',
   taskList: '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>x</p></li></ul>',
   blockquote: '<blockquote><p>x</p></blockquote>',
-  codeBlock: '<pre><code>x</code></pre>'
+  codeBlock: '<pre><code>x</code></pre>',
+  details: '<details open data-austavia-node="details"><summary>x</summary><div data-type="detailsContent"><p>y</p></div></details>'
 };
 
 /** How far each indenting kind moves writing, measured once in this browser. */
@@ -128,11 +129,14 @@ function undoKey(view) {
   view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true }));
 }
 
-/** Node types only, text dropped: what a refused square must not change. */
+/**
+ * Node types only, text dropped entirely: what a refused square must not
+ * change. Text is checked on its own (rule 1); counting text nodes here made
+ * characters typed after a divider look like a new part of the line.
+ */
 function skeleton(json) {
   if (!json || typeof json !== 'object') return json;
-  if (json.type === 'text') return 'text';
-  return { type: json.type, content: (json.content || []).map(skeleton).filter((c, i, a) => !(c === 'text' && a[i - 1] === 'text')) };
+  return { type: json.type, content: (json.content || []).filter(c => c.type !== 'text').map(skeleton) };
 }
 
 /**

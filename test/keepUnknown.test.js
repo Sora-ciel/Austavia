@@ -98,6 +98,16 @@ test('every part of a note this version adds carries the name an older version k
   }
 });
 
+test('the fold-away arrow is written with its name, so an older version keeps it whole', () => {
+  // TipTap's own part, not made with TipTapNode.create, so the test above
+  // cannot find it: asked 2026-11-27, and the first part of a note to come
+  // from outside.
+  const source = readFileSync(new URL('../src/components/TipTapEditor.svelte', import.meta.url), 'utf8');
+  assert.match(source, /'data-austavia-node': 'details'/);
+  const marked = source.match(/const MARKED_HERE = new Set\(\[([^\]]*)\]\)/)[1];
+  assert.ok(marked.includes("'details'"));
+});
+
 test('a page keeps the entries and fields a newer version gave it', () => {
   const newer = { page: { rows: [{ cells: [{ blockId: 'a', folderId: 'elsewhere' }, { blockId: 'b', width: 0.3 }], gap: 2 }], cover: 'x' } };
   const kept = normalizeModeSettings(newer).page;

@@ -10,6 +10,7 @@
   import { ListItem } from '@tiptap/extension-list-item';
   // The same package the bullet list already comes from (via StarterKit).
   import { TaskList, TaskItem } from '@tiptap/extension-list';
+  import { Details, DetailsSummary, DetailsContent } from '@tiptap/extension-details';
   import { Markdown } from 'tiptap-markdown';
   import { shortcutFor, markShortcutFor, refusedIn } from '../utils/markdownShortcuts.js';
   import { fitSeparatorsTogether } from '../utils/separatorFit.js';
@@ -507,7 +508,7 @@
   // exactly as it came. test/keptNodes.test.js holds every part to the rule.
   //
   // Parts this build knows by name are parsed by their own rules instead.
-  const MARKED_HERE = new Set(['inlineSeparator']);
+  const MARKED_HERE = new Set(['inlineSeparator', 'details']);
   const unknownHere = el => (MARKED_HERE.has(el.getAttribute('data-austavia-node')) ? false : null);
 
   function htmlNode(html, fallbackTag) {
@@ -872,7 +873,9 @@
             const $from = state.doc.resolve(range.from);
             const ancestors = [];
             for (let d = $from.depth; d > 0; d -= 1) ancestors.push($from.node(d).type.name);
-            if (refusedIn(found.kind, ancestors)) return null;
+            let lineHasObjects = false;
+            $from.parent.forEach(child => { if (!child.isText) lineHasObjects = true; });
+            if (refusedIn(found.kind, ancestors, { lineHasObjects })) return null;
             const inList = ancestors.find(type => LIST_TYPES.includes(type));
             // Another kind of list switches: the line leaves the list it is in
             // first, or the new list would be put inside the old one -- which
@@ -925,6 +928,21 @@
                 break;
               case 'blockquote':
                 run.toggleBlockquote();
+                break;
+              // A fold-away arrow (asked 2026-11-27): the line becomes its
+              // title, with an empty line inside, open; the caret stays where
+              // the marker was, at the start of the title.
+              case 'details':
+                run.command(({ tr }) => {
+                  const $line = tr.doc.resolve(tr.mapping.map(range.from));
+                  const start = $line.before($line.depth);
+                  const { schema } = tr.doc.type;
+                  const title = schema.nodes.detailsSummary.create(null, $line.parent.content.size ? $line.parent.content : null);
+                  const inside = schema.nodes.detailsContent.create(null, schema.nodes.paragraph.create());
+                  tr.replaceWith(start, $line.after($line.depth), schema.nodes.details.create({ open: true }, [title, inside]));
+                  tr.setSelection(TextSelection.create(tr.doc, start + 2));
+                  return true;
+                });
                 break;
               case 'codeBlock':
                 run.setNode('codeBlock', found.language ? { language: found.language } : {});
@@ -1159,6 +1177,13 @@
         // full-width line. allowBase64 so pasted data: URLs render too.
         ResizableImage.configure({ inline: true, allowBase64: true }),
         InlineSeparator,
+        // The fold-away arrow, TipTap's own (asked 2026-11-27). Open or
+        // closed is saved in the note, so every device shows it the same
+        // (Sora's choice), and it is written with the name an older version
+        // keeps it whole by.
+        Details.configure({ persist: true, HTMLAttributes: { 'data-austavia-node': 'details' } }),
+        DetailsSummary,
+        DetailsContent,
         KeptBlock,
         KeptInline,
         AtomCaret,
@@ -1699,6 +1724,36 @@
   }
   /* Stays out of the way until you actually reach for the image. */
   :global(.tiptap-img-wrap:hover .tiptap-img-handle) { opacity: 1; }
+
+  /* The fold-away arrow: the arrow beside its title, what it holds under the
+     title, all in the writing's own colour. */
+  :global(.tiptap-inner [data-type='details']) {
+    display: flex;
+    gap: 0.2em;
+    align-items: flex-start;
+    margin: 0.2em 0;
+  }
+  :global(.tiptap-inner [data-type='details'] > button) {
+    all: unset;
+    flex: none;
+    width: 1.1em;
+    text-align: center;
+    cursor: pointer;
+    color: inherit;
+    opacity: 0.7;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  :global(.tiptap-inner [data-type='details'] > button::before) {
+    content: '▸';
+    display: inline-block;
+    transition: transform 0.15s ease;
+  }
+  :global(.tiptap-inner [data-type='details'].is-open > button::before) { transform: rotate(90deg); }
+  :global(.tiptap-inner [data-type='details'] > button:hover) { opacity: 1; }
+  :global(.tiptap-inner [data-type='details'] > div) { flex: 1; min-width: 0; }
+  :global(.tiptap-inner [data-type='details'] summary) { display: block; list-style: none; font-weight: 600; }
+  :global(.tiptap-inner [data-type='detailsContent'][hidden]) { display: none; }
 
   :global(.tiptap-inner h1) { font-size: 1.7em; font-weight: 700; margin: 0.6em 0 0.3em; }
   :global(.tiptap-inner h2) { font-size: 1.35em; font-weight: 700; margin: 0.5em 0 0.25em; }

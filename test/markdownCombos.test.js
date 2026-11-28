@@ -22,10 +22,10 @@ import { shortcutFor, markShortcutFor } from '../src/utils/markdownShortcuts.js'
 
 const doc = (...content) => ({ type: 'doc', content });
 
-test('every marker meets every place: 16 places by 16 markers', () => {
-  assert.equal(PLACES.length, 16);
-  assert.equal(MARKERS.length, 16);
-  assert.equal(squares().length, 256);
+test('every marker meets every place: 17 places by 17 markers', () => {
+  assert.equal(PLACES.length, 17);
+  assert.equal(MARKERS.length, 17);
+  assert.equal(squares().length, 289);
 });
 
 test('every place says where the caret goes, once', () => {
@@ -86,8 +86,8 @@ test('a separator goes after writing, on the same line', () => {
   assert.ok(containsShape(doc({ type: 'paragraph', content: [{ type: 'text', text: 'Some writing ' }, { type: 'inlineSeparator' }] }), e.shape));
 });
 
-test('lists, checkboxes, quotes and code indent; nothing else does', () => {
-  assert.deepEqual([...INDENTING_KINDS].sort(), ['blockquote', 'bulletList', 'codeBlock', 'orderedList', 'taskList', 'taskListChecked']);
+test('lists, checkboxes, quotes, code and arrows indent; nothing else does', () => {
+  assert.deepEqual([...INDENTING_KINDS].sort(), ['blockquote', 'bulletList', 'codeBlock', 'details', 'orderedList', 'taskList', 'taskListChecked']);
 });
 
 test('containsShape matches a partial shape, in order, and rejects a different one', () => {
@@ -95,4 +95,31 @@ test('containsShape matches a partial shape, in order, and rejects a different o
   assert.ok(containsShape(d, doc({ type: 'heading', attrs: { level: 2 } })));
   assert.ok(!containsShape(d, doc({ type: 'heading', attrs: { level: 1 } })));
   assert.ok(!containsShape(d, doc({ type: 'heading' }, { type: 'paragraph' })), 'order matters');
+});
+
+test('>> on a line makes it the title of an open arrow, with a line inside', () => {
+  const e = expectedFor('emptyLine', 'arrow');
+  assert.equal(e.outcome, 'applies');
+  assert.ok(containsShape(doc({ type: 'details', attrs: { open: true }, content: [{ type: 'detailsSummary' }, { type: 'detailsContent', content: [{ type: 'paragraph' }] }] }), e.shape));
+});
+
+test('a line with a picture cannot become an arrow\'s title', () => {
+  assert.equal(expectedFor('afterPicture', 'arrow').outcome, 'refused');
+  assert.equal(expectedFor('afterSeparator', 'arrow').outcome, 'refused');
+});
+
+test('markdown works inside an arrow: a heading there stays inside it', () => {
+  const e = expectedFor('insideArrow', 'h1');
+  assert.ok(containsShape(doc({ type: 'details', content: [{ type: 'detailsSummary' }, { type: 'detailsContent', content: [{ type: 'heading', attrs: { level: 1 } }] }] }), e.shape));
+});
+
+test('an arrow indents what it holds', () => {
+  assert.ok(INDENTING_KINDS.has('details'));
+});
+
+test('back to plain inside an arrow leaves the line in the arrow', () => {
+  // An arrow holds many lines; lifting one out would split it in two.
+  const e = expectedFor('insideArrow', 'backslash');
+  assert.ok(containsShape(doc({ type: 'details', content: [{ type: 'detailsSummary' }, { type: 'detailsContent', content: [{ type: 'paragraph' }] }] }), e.shape));
+  assert.ok(!containsShape(doc({ type: 'paragraph' }), e.shape));
 });
