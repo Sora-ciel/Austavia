@@ -1439,6 +1439,21 @@ speculatively — wait for a report that says so.
 
 ## 3b. The Linux app, owed
 
+- **Scrolling a Canvas text block is not smooth** (reported 2026-11-27,
+  the guide block in the newcomer folder; parked by Sora the same day).
+  Measured: in a bare WebKitGTK 2.52 window, the newcomer folder's guide
+  block scrolled from code runs 60 fps (median 17ms, 5 of 149 frames over
+  20ms), so painting the block is not it. The power profile is
+  `performance`, so not the power-saver cap. Suspects left: XWayland
+  (20-26ms a frame against Wayland's 17, measured 2026-11-17), and the
+  Canvas's non-passive wheel listener (CanvasMode onWheel), which makes the
+  engine wait for the page on every wheel notch instead of scrolling by
+  itself. Built to measure it on the device: every scroll is timed
+  (utils/scrollFrames.js) and listed in "Copy diagnostics". Next: Sora
+  scrolls the guide block in `release/Arial-Staging_0.8.702-b2_amd64.deb`,
+  once as is and once with `AUSTAVIA_WAYLAND=1 arial-staging`, and pastes
+  the diagnostics. The Python WebKitGTK harness needs a real data folder,
+  not an ephemeral one (IndexedDB there cannot store pictures).
 - **Lower frame rate and late scrolling than on Windows**, with folders open
   (reported 2026-10-09 on the .deb, KDE Wayland, an Acer Nitro AN515-57 with
   Intel + NVIDIA graphics). Nothing measured yet. Suspects, in the order worth
