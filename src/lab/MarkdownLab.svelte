@@ -8,6 +8,7 @@
   import { onMount } from 'svelte';
   import { PLACES, MARKERS, squares } from '../utils/markdownCombos.js';
   import { runSquare, measureIndents } from './labRun.js';
+  import { runLegacy } from './legacyRun.js';
 
   const RULES = {
     0: 'the lab could not run it',
@@ -64,6 +65,8 @@
     window.__markdownLab = {
       run,
       get results() { return Object.values(results); },
+      /** Old notes, pastes and copies (legacyRun.js), for the runner. */
+      legacy: fixtures => runLegacy(fixtures, stage),
       /**
        * One square typed with real key presses by the headless runner: the
        * editor is set up and focused, `ready` is set, the runner types, then

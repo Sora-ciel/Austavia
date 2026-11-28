@@ -8,12 +8,17 @@
  *                                        square among them), reporting any that
  *                                        come out differently from the first way
  *   --url http://localhost:5174          another server (default :5173)
+ *   --legacy                             also: old notes stored as markdown,
+ *                                        pasted markdown and copying, against
+ *                                        test/fixtures/legacyMarkdown.json
+ *   --legacy --record                    write what they give now as expected
  *
  * Asked 2026-11-27 with the lab itself; design in
  * docs/superpowers/specs/2026-11-27-markdown-lab-design.md. Exits 1 if any
  * square is red. Not part of `npm test`, which stays fast and dependency-free.
  */
 import { chromium } from 'playwright-core';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 const args = process.argv.slice(2);
 const opt = (name, fallback) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : fallback; };
@@ -56,6 +61,28 @@ if (keys) {
   console.log(differ ? `${differ} differ` : 'all the same as the text-input path');
 }
 
+let legacyDiffers = 0;
+if (args.includes('--legacy')) {
+  const path = new URL('../test/fixtures/legacyMarkdown.json', import.meta.url);
+  const fixtures = JSON.parse(readFileSync(path, 'utf8'));
+  const got = await page.evaluate(f => window.__markdownLab.legacy(f), fixtures);
+  if (args.includes('--record')) {
+    for (const kind of ['notes', 'pastes', 'copies']) for (const item of fixtures[kind]) item.expected = got[kind][item.id];
+    writeFileSync(path, JSON.stringify(fixtures, null, 2) + '\n');
+    console.log('\nlegacy: recorded');
+  } else {
+    console.log('\nold notes, pastes and copies:');
+    for (const kind of ['notes', 'pastes', 'copies']) {
+      for (const item of fixtures[kind]) {
+        if (got[kind][item.id] === item.expected) continue;
+        legacyDiffers += 1;
+        console.log(`  ${kind} · ${item.id}\n    was ${JSON.stringify(item.expected)}\n    now ${JSON.stringify(got[kind][item.id])}`);
+      }
+    }
+    console.log(legacyDiffers ? `${legacyDiffers} differ` : 'all as recorded');
+  }
+}
+
 if (errors.length) console.log('\npage errors:', errors.slice(0, 5));
 await browser.close();
-process.exit(reds.length || differ || errors.length ? 1 : 0);
+process.exit(reds.length || differ || legacyDiffers || errors.length ? 1 : 0);

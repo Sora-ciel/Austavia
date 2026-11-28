@@ -1,0 +1,104 @@
+{
+  "_about": "Asked 2026-11-27 (the markdown lab, stage 4): notes stored as markdown before notes were stored as HTML, text pasted as markdown, and what copying gives, recorded with tiptap-markdown before it was replaced by @tiptap/markdown. `expected` was recorded from the old package; the new one must give the same. Run: npm run lab:markdown -- --legacy (add --record to re-record).",
+  "notes": [
+    {
+      "id": "headings",
+      "markdown": "# Title\n\nA paragraph.\n\n## Second\n\nMore text here.",
+      "expected": "<h1>Title</h1><p>A paragraph.</p><h2>Second</h2><p>More text here.</p>"
+    },
+    {
+      "id": "nestedList",
+      "markdown": "- one\n- two\n  - two a\n  - two b\n- three",
+      "expected": "<ul class=\"tight\" data-tight=\"true\"><li><p>one</p></li><li><p>two</p><ul class=\"tight\" data-tight=\"true\"><li><p>two a</p></li><li><p>two b</p></li></ul></li><li><p>three</p></li></ul>"
+    },
+    {
+      "id": "orderedFrom3",
+      "markdown": "3. three\n4. four\n5. five",
+      "expected": "<ol class=\"tight\" data-tight=\"true\" start=\"3\"><li><p>three</p></li><li><p>four</p></li><li><p>five</p></li></ol>"
+    },
+    {
+      "id": "tasks",
+      "markdown": "- [ ] to do\n- [x] done\n- [ ] later",
+      "expected": "<ul data-type=\"taskList\"><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\"><span></span></label><div><p>to do</p></div></li><li data-checked=\"true\" data-type=\"taskItem\"><label><input type=\"checkbox\" checked=\"checked\"><span></span></label><div><p>done</p></div></li><li data-checked=\"false\" data-type=\"taskItem\"><label><input type=\"checkbox\"><span></span></label><div><p>later</p></div></li></ul>"
+    },
+    {
+      "id": "quoteAndMarks",
+      "markdown": "> A quote with **bold**, *italic*, ~~strike~~ and `code`.",
+      "expected": "<blockquote><p>A quote with <strong>bold</strong>, <em>italic</em>, <s>strike</s> and <code>code</code>.</p></blockquote>"
+    },
+    {
+      "id": "codeBlock",
+      "markdown": "```js\nconst a = 1;\nconsole.log(a);\n```",
+      "expected": "<pre><code class=\"language-js\">const a = 1;\nconsole.log(a);</code></pre>"
+    },
+    {
+      "id": "divider",
+      "markdown": "Above\n\n---\n\nBelow",
+      "expected": "<p>Above</p><hr><p>Below</p>"
+    },
+    {
+      "id": "picture",
+      "markdown": "Before\n\n![a picture](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==)\n\nAfter",
+      "expected": "<p>Before</p><p><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==\" alt=\"a picture\" data-align=\"inline\"></p><p>After</p>"
+    },
+    {
+      "id": "linkAndHtml",
+      "markdown": "A [link](https://example.com) and <u>underlined</u> words.",
+      "expected": "<p>A <a target=\"_blank\" rel=\"noopener noreferrer nofollow\" href=\"https://example.com\">link</a> and <u>underlined</u> words.</p>"
+    },
+    {
+      "id": "blankLinesAndHeadingInList",
+      "markdown": "First\n\n\n\nSecond after gaps\n\n- # Title in a list",
+      "expected": "<p>First</p><p>Second after gaps</p><ul class=\"tight\" data-tight=\"true\"><li><h1>Title in a list</h1></li></ul>"
+    }
+  ],
+  "pastes": [
+    {
+      "id": "headingAndList",
+      "text": "# Title\n\n- a\n- b",
+      "expected": "<p># Title</p><p>- a</p><p>- b</p>"
+    },
+    {
+      "id": "marks",
+      "text": "**bold** and *italic* and `code`",
+      "expected": "<p><strong>bold</strong> and <em>italic</em> and <code>code</code></p>"
+    },
+    {
+      "id": "numbered",
+      "text": "1. one\n2. two",
+      "expected": "<p>1. one</p><p>2. two</p>"
+    },
+    {
+      "id": "task",
+      "text": "- [ ] a task\n- [x] done",
+      "expected": "<p>- [ ] a task</p><p>- [x] done</p>"
+    },
+    {
+      "id": "plain",
+      "text": "just some words, nothing special",
+      "expected": "<p>just some words, nothing special</p>"
+    }
+  ],
+  "copies": [
+    {
+      "id": "headingBold",
+      "html": "<h1>Title</h1><p><strong>bold</strong> and <em>italic</em></p>",
+      "expected": "# Title\n\n**bold** and *italic*"
+    },
+    {
+      "id": "list",
+      "html": "<ul><li><p>one</p></li><li><p>two</p></li></ul>",
+      "expected": "- one\n\n- two"
+    },
+    {
+      "id": "tasks",
+      "html": "<ul data-type=\"taskList\"><li data-type=\"taskItem\" data-checked=\"true\"><p>done</p></li><li data-type=\"taskItem\" data-checked=\"false\"><p>open</p></li></ul>",
+      "expected": "- [x] done\n\n- [ ] open"
+    },
+    {
+      "id": "quoteCode",
+      "html": "<blockquote><p>quoted</p></blockquote><pre><code>code here</code></pre>",
+      "expected": "> quoted\n\n```\ncode here\n```"
+    }
+  ]
+}
