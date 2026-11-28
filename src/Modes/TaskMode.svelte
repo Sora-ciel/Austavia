@@ -23,8 +23,9 @@
   import { settleTask, startTimer, pauseTimer, addProgress, setGoal, removeGoal, goalNow } from '../utils/taskGoals.js';
   import { readAsDataUrl } from '../utils/dataUrl.js';
 
-  // Same renderer tiptap-markdown uses, so a task reads the way the same
-  // markdown would anywhere else in the app. html:false leaves raw tags
+  // markdown-it, the renderer the editor's markdown package used until
+  // 2026-11-27 (it is TipTap's own now), so a task reads the way the same
+  // markdown always has. html:false leaves raw tags
   // escaped — task text arrives from sync, so it isn't trusted markup.
   // breaks:true so a task written across several lines still reads as several
   // lines once it's no longer being edited, rather than collapsing into one.

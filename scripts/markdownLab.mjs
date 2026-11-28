@@ -88,6 +88,10 @@ if (args.includes('--legacy')) {
     for (const problem of got.undoAfterWord) console.log(`  ${problem}`);
     console.log(got.undoAfterWord.length ? `${got.undoAfterWord.length} problems` : 'holds');
     legacyDiffers += got.undoAfterWord.length;
+    console.log('\nopening an old markdown note is not an edit:');
+    for (const problem of got.openQuietly) console.log(`  ${problem}`);
+    console.log(got.openQuietly.length ? `${got.openQuietly.length} problems` : 'holds');
+    legacyDiffers += got.openQuietly.length;
   }
 }
 

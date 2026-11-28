@@ -6,6 +6,8 @@
  * Staging and dev builds only.
  */
 import { Slice } from '@tiptap/pm/model';
+import { mount, unmount } from 'svelte';
+import TipTapEditor from '../components/TipTapEditor.svelte';
 import { mountEditor, typeInto, undoKey } from './labRun.js';
 
 const frame = () => new Promise(r => requestAnimationFrame(() => r()));
@@ -35,6 +37,7 @@ export async function runLegacy(fixtures, target) {
   }
   out.arrow = await arrowRemembers(target);
   out.undoAfterWord = await undoAfterWord(target);
+  out.openQuietly = await openQuietly(target);
   return out;
 }
 
@@ -89,4 +92,17 @@ async function undoAfterWord(target) {
   if (text().replace(/\s+$/, '') !== '#' || heading()) problems.push(`two undos gave "${text()}", wanted "# " as text`);
   m.destroy();
   return problems;
+}
+
+/**
+ * Opening an old note stored as markdown is not an edit: the editor reads
+ * it without telling whoever holds it that it changed, or every old note
+ * would be saved and synced the moment it was looked at (stage 4, 2026-11-27).
+ */
+async function openQuietly(target) {
+  let changes = 0;
+  const c = mount(TipTapEditor, { target, props: { content: '# Old note\n\n- one\n- two', historyKey: 'markdown-lab-quiet' }, events: { change: () => { changes += 1; } } });
+  await new Promise(r => setTimeout(r, 400));
+  unmount(c);
+  return changes ? [`opening it sent ${changes} change(s)`] : [];
 }

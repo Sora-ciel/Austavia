@@ -11,7 +11,8 @@
   // The same package the bullet list already comes from (via StarterKit).
   import { TaskList, TaskItem } from '@tiptap/extension-list';
   import { Details, DetailsSummary, DetailsContent } from '@tiptap/extension-details';
-  import { Markdown } from 'tiptap-markdown';
+  import { Markdown } from '@tiptap/markdown';
+  import { storedAs, wrapLooseInline } from '../utils/noteFormat.js';
   import { shortcutFor, markShortcutFor, refusedIn, listSwitch, onlyRemovesMarker } from '../utils/markdownShortcuts.js';
   import { fitSeparatorsTogether } from '../utils/separatorFit.js';
   import { imagesFrom, hasImage } from '../utils/pastedImages.js';
@@ -90,7 +91,7 @@
     if (!editor || editor.isDestroyed) return;
     const value =
       emit === 'markdown'
-        ? (editor.storage?.markdown?.getMarkdown?.() ?? editor.getHTML())
+        ? (editor.getMarkdown?.() ?? editor.getHTML())
         : editor.getHTML();
     // Tracked in the same format we emit, so the reactive push below can tell
     // "the parent echoed our own value back" from a real change.
@@ -158,7 +159,7 @@
       // the end of a line -- undo after "# " gave back "#" (the markdown lab,
       // 2026-11-27). Not for markdown (tasks), which arrives as HTML with line
       // breaks between its tags that would turn into text.
-      editor.commands.setContent(content || '', emit === 'markdown' ? {} : { parseOptions: { preserveWhitespace: true } });
+      putStoredContent(content || '', { parseOptions: { preserveWhitespace: true } });
       // setContent emits an update of its own — the second argument has not
       // suppressed one since TipTap 3, where it became an options object — and
       // what follows was written to run after it. So it goes now rather than in
@@ -291,7 +292,7 @@
     if (!applied || typeof applied.text !== 'string') return;
     const typed = EditorState.create({ doc: transaction.before }).tr.insertText(applied.text, applied.from, applied.to).doc;
     const value = emit === 'markdown'
-      ? editor.storage?.markdown?.serializer?.serialize?.(typed)
+      ? editor.markdown?.serialize?.(typed.toJSON())
       : getHTMLFromFragment(typed.content, editor.schema);
     if (typeof value !== 'string') return;
     recordText(historyKey, value, applied.from + applied.text.length);
@@ -304,6 +305,32 @@
     // straight after it must find the step already broken.
     sendUpdate();
     breakTextStep(historyKey);
+  }
+
+  /**
+   * Puts stored writing in the editor: HTML as it is, or a note stored as
+   * markdown before notes were HTML (utils/noteFormat.js says which), read
+   * by TipTap's markdown package -- and then anything it read out of a line
+   * that belongs in one, a picture alone on its line, put back into one.
+   * `htmlOptions` are for HTML only (keeping spaces, for undo).
+   */
+  function putStoredContent(value, htmlOptions = {}, options = {}) {
+    if (storedAs(value) !== 'markdown' || !editor?.markdown) {
+      editor.commands.setContent(value, { ...htmlOptions, ...options });
+      return;
+    }
+    const { nodes } = editor.schema;
+    const read = wrapLooseInline(editor.markdown.parse(value), type => Boolean(nodes[type]?.isInline), type => Boolean(nodes[type]?.isTextblock));
+    editor.commands.setContent(read, options);
+  }
+
+  /** The plain text a copy carries: markdown, from TipTap's own writer. */
+  function copiedAsMarkdown(slice) {
+    try {
+      const text = editor?.markdown?.serialize?.({ type: 'doc', content: slice.content.toJSON() || [] });
+      if (typeof text === 'string') return text;
+    } catch { /* below */ }
+    return slice.content.textBetween(0, slice.content.size, '\n\n');
   }
 
   function handleHistoryKeys(view, event) {
@@ -488,17 +515,10 @@
       };
     },
 
-    // Tasks are stored as markdown, and a node the serialiser has never heard
-    // of throws rather than being skipped. Three dashes is what was typed and
-    // what it reads back as.
-    addStorage() {
-      return {
-        markdown: {
-          serialize(state) {
-            state.write('---');
-          }
-        }
-      };
+    // As markdown (copying, and a task's writing), three dashes: what was
+    // typed and what it reads back as.
+    renderMarkdown() {
+      return '---';
     }
   });
 
@@ -560,15 +580,10 @@
     addNodeView() {
       return keptView(false);
     },
-    addStorage() {
-      return {
-        markdown: {
-          serialize(state, node) {
-            state.write(node.attrs.html);
-            state.closeBlock(node);
-          }
-        }
-      };
+    // As markdown, the part exactly as it came: raw HTML, which markdown
+    // carries and reads back by the same rule above.
+    renderMarkdown(node) {
+      return node.attrs?.html || '';
     }
   });
 
@@ -588,14 +603,8 @@
     addNodeView() {
       return keptView(true);
     },
-    addStorage() {
-      return {
-        markdown: {
-          serialize(state, node) {
-            state.write(node.attrs.html);
-          }
-        }
-      };
+    renderMarkdown(node) {
+      return node.attrs?.html || '';
     }
   });
 
@@ -737,7 +746,22 @@
   // marker sitting there as text. `- # Title` is ordinary markdown and
   // round-trips as ordinary markdown; nothing that was valid before stops
   // being valid.
-  const AnyBlockListItem = ListItem.extend({ content: 'block+' });
+  const AnyBlockListItem = ListItem.extend({
+    content: 'block+',
+    // Reading markdown, TipTap turns a heading that starts a list item into
+    // plain writing, as its items must start with a paragraph. These may
+    // start with a heading -- a title made a list was asked for -- so the
+    // item's blocks are read as they are, "- # Title" a heading in the item
+    // (the markdown lab's old-notes check, 2026-11-27). Anything else is
+    // TipTap's own reading.
+    parseMarkdown(token, helpers) {
+      if (token?.type === 'list_item' && token.tokens?.[0]?.type === 'heading') {
+        const read = helpers.parseBlockChildren ?? helpers.parseChildren;
+        return { type: 'listItem', content: read(token.tokens) };
+      }
+      return this.parent?.(token, helpers);
+    }
+  });
 
   // A checkbox, asked for 2026-10-25: "a checkbox that actually works ... so
   // that everywhere you can also just add a checkbox". Its content is any block
@@ -1170,14 +1194,12 @@
         AnyBlockListItem,
         TaskList,
         AnyBlockTaskItem,
-        // html:true so setContent can parse BOTH legacy markdown content and the
-        // HTML we now store. We store HTML (getHTML) because markdown collapses
-        // consecutive blank lines — HTML keeps every empty paragraph.
-        Markdown.configure({
-          html: true,
-          transformCopiedText: true,
-          transformPastedText: true,
-        }),
+        // TipTap's own markdown package (the markdown lab, stage 4, 2026-11-27),
+        // in place of the community tiptap-markdown. Notes are stored as HTML
+        // (markdown collapses runs of empty lines; HTML keeps every one); this
+        // reads the notes stored as markdown before that (utils/noteFormat.js
+        // says which), and gives markdown when copying.
+        Markdown,
         // inline:true lets an image sit inside a paragraph — after text, between
         // words, anywhere the caret is — instead of being forced onto its own
         // full-width line. allowBase64 so pasted data: URLs render too.
@@ -1197,13 +1219,17 @@
         AggregateMarkdown,
         Placeholder.configure({ placeholder }),
       ],
-      content: content || '',
+      // An old note stored as markdown is read just after (putStoredContent).
+      content: storedAs(content) === 'markdown' ? '' : (content || ''),
       enableInputRules: SHORTCUTS_ON,
       editorProps: {
         attributes: { class: 'tiptap-inner', spellcheck: 'false' },
         handleKeyDown: handleHistoryKeys,
         handlePaste: handleImagePaste,
         handleDrop: handleImageDrop,
+        // Copying gives markdown as the plain text, as it did with the old
+        // markdown package -- pasted into another app, a list is still a list.
+        clipboardTextSerializer: copiedAsMarkdown,
       },
       onUpdate({ transaction }) {
         recordTypedBeforeShortcut(transaction);
@@ -1224,6 +1250,10 @@
         dispatch('blur', event);
       },
     });
+    // An old note stored as markdown, read now that the editor can read it --
+    // quietly: opening a note is not an edit, and announcing it would save and
+    // sync every old note the moment it was looked at.
+    if (storedAs(content) === 'markdown') putStoredContent(content, {}, { emitUpdate: false });
     // Austavia's own caret: the letters' height, gliding as you write
     // (utils/smoothCaret.js, asked 2026-11-17).
     detachCaret = attachSmoothCaret(editor, element);
@@ -1317,7 +1347,7 @@
     const wasAt = pendingScroll || wrapEl?.scrollTop || 0;
     // Laid out whole again for the new writing, so its heights are real.
     wrapEl?.classList.remove('skip-offscreen');
-    editor.commands.setContent(next || '', false);
+    putStoredContent(next || '');
     // Sent now rather than in fifty milliseconds, for the reason written up in
     // applyHistory: the three lines below were written to run after the update
     // setContent emits, and that ordering is what turns a note stored as legacy

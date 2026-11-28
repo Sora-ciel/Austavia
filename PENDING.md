@@ -160,16 +160,17 @@ marker took the line out of it, a checkbox list went inside a bullet list
 took it out of the list. The fold-away arrow (stage 5) is in: 289 of 289,
 with a check that an arrow closed with its button reads back closed.
 
-Left: **stage 4, TipTap's own markdown package** (@tiptap/markdown, installed
-and recorded against but not swapped in). It reads and writes only through
-parts with markdown hooks, from 3.7; the editor's StarterKit, list, heading,
-quote and code parts are 3.0.7 with none, while @tiptap/core is 3.29.2. The
-swap needs every TipTap part updated to 3.29.2 first -- waiting for Sora's
-OK, as it is a wider download than was approved. When it goes ahead: npm
-run lab:markdown -- --legacy compares ten old markdown notes, five pastes
-and four copies against test/fixtures/legacyMarkdown.json, recorded with
-tiptap-markdown. Pasting markdown today only applies marks (bold, italic,
-code); headings and lists pasted stay as typed -- recorded as is.
+**Stage 4 done the same day**: every TipTap part on 3.35.1 (3.29.2's
+markdown package called each part's reader without its settings, which
+crashed reading a heading; 3.35.1 fixes it), and TipTap's own markdown
+package in place of tiptap-markdown, now removed. utils/noteFormat.js says
+whether a note is stored as HTML or old markdown, and puts a picture read
+out of its line back into one; a list item keeps a heading it starts with;
+opening an old note is not an edit (checked). Differences accepted, and
+re-recorded in test/fixtures/legacyMarkdown.json: no class="tight" on
+lists, the editor's own empty last line after a final list, quote or code
+in an old note, a typed empty line kept between blank lines, tight lists
+when copying. Pasting markdown applies marks only, as before.
 
 Small, left by the final review (2026-11-27):
 - Undo and redo read a note's HTML keeping its spaces; opening and sync do
