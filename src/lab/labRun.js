@@ -236,7 +236,8 @@ export async function runSquare(square, { target, measures, slow = false, type =
       }
     }
   } catch (err) {
-    fail(0, `crashed: ${err?.message || err}`);
+    // Where it came from too: a crash only one engine has is found by its trail.
+    fail(0, `crashed: ${err?.message || err} @ ${(err?.stack || '').split('\n').slice(0, 8).map(l => l.trim()).join(' | ')}`);
   } finally {
     if (!slow) m.destroy();
   }

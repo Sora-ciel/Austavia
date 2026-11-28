@@ -21,7 +21,8 @@
     "dev:staging": "vite dev --mode staging --port 5174 --strictPort",
     "build:staging": "vite build --mode staging",
     "postbuild": "node scripts/checkNoLab.mjs",
-    "lab:markdown": "node scripts/markdownLab.mjs"
+    "lab:markdown": "node scripts/markdownLab.mjs",
+    "lab:markdown:webkit": "python3 -I scripts/markdownLabWebkit.py"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",

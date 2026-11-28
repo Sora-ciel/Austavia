@@ -172,6 +172,21 @@ lists, the editor's own empty last line after a final list, quote or code
 in an old note, a typed empty line kept between blank lines, tight lists
 when copying. Pasting markdown applies marks only, as before.
 
+**In WebKitGTK the lab was red** (Sora, 2026-11-27, the .deb): 187 of 340
+squares crashed, "Applying a mismatched transaction". TipTap's focus
+command focuses at once in WebKit (Linux, macOS) and on Android, a frame
+later in Chromium; focusing made the editor add its empty last line after a
+list, quote or code, under the focus command's own change. The editor now
+settles its document once, quietly, when it is made. `npm run
+lab:markdown:webkit` runs the lab in WebKitGTK (340 of 340): run it as well
+as the Chromium one, which never saw this.
+
+**Owed: `# ` in Single Note did not work** in one of Sora's folders (the
+.deb, 2026-11-27) while it worked on a new block in Page mode. Not
+reproduced: an existing note in Single Note in WebKitGTK turns `# ` into a
+heading, with and without the fix above. Needs Sora's steps -- which note,
+where on the line, what was on the line.
+
 Small, left by the final review (2026-11-27):
 - Undo and redo read a note's HTML keeping its spaces; opening and sync do
   not. Double spaces in stored writing show collapsed when it opens and

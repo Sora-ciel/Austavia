@@ -1250,6 +1250,14 @@
         dispatch('blur', event);
       },
     });
+    // Settled once, now: the editor adds what its plugins append -- the empty
+    // last line after a list, a quote or code -- on the first change it sees.
+    // If that first change was a focus, the document changed under the focus
+    // command's own change and ProseMirror refused it ("Applying a mismatched
+    // transaction"): in WebKit, the Linux app, and on Android, where TipTap
+    // focuses at once rather than a frame later. Found by the markdown lab in
+    // WebKitGTK, 2026-11-27. Quiet: it is not an edit.
+    editor.view.dispatch(editor.state.tr.setMeta('preventUpdate', true).setMeta('addToHistory', false));
     // An old note stored as markdown, read now that the editor can read it --
     // quietly: opening a note is not an edit, and announcing it would save and
     // sync every old note the moment it was looked at.
