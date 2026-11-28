@@ -19,7 +19,8 @@
     "guide:shots": "node scripts/guideShots.mjs",
     "test:triggers": "node scripts/emulator.mjs exec --only functions,database,storage,auth \"node --test --test-concurrency=1 test-triggers/**/*.test.js\"",
     "dev:staging": "vite dev --mode staging --port 5174 --strictPort",
-    "build:staging": "vite build --mode staging"
+    "build:staging": "vite build --mode staging",
+    "postbuild": "node scripts/checkNoLab.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",

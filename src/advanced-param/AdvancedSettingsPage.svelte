@@ -1,4 +1,9 @@
 <script>
+  // The markdown lab's row, only in staging and dev builds. Settled at the
+  // top of the script, where the build can see the condition is a constant
+  // and drop the import; inside the markup it could not, and the lab's words
+  // reached production (scripts/checkNoLab.mjs, 2026-11-27).
+  const labEntry = import.meta.env.MODE !== 'production' ? import('../lab/labEntry.js') : null;
   /**
    * The Advanced settings page of the Settings panel.
    *
@@ -101,6 +106,23 @@
       <span class="row-chevron" aria-hidden="true">›</span>
     </button>
   </div>
+
+  <!-- The markdown lab (src/lab), asked 2026-11-27: only in staging and dev
+       builds (labEntry below). -->
+  {#if labEntry}
+    {#await labEntry then { LAB_ENTRY }}
+      <div class="tab-section adv-card">
+        <h4>{LAB_ENTRY.section}</h4>
+        <button class="settings-row" type="button" on:click={() => { location.search = LAB_ENTRY.search; }}>
+          <span>
+            <span class="row-title">{LAB_ENTRY.title}</span>
+            <span class="row-note">{LAB_ENTRY.note}</span>
+          </span>
+          <span class="row-chevron" aria-hidden="true">›</span>
+        </button>
+      </div>
+    {/await}
+  {/if}
 
   <div class="tab-section adv-card">
     <h4>Text size</h4>
