@@ -29,9 +29,10 @@ const LIST_OF = { bulletList: 'bullet', orderedList: 'numbered', taskList: 'chec
  *
  * `found` is a `shortcutFor` result. Returns `{ line }`, `{ refused: true }`
  * (the characters stay), or null for what is not a line marker (a divider,
- * which sits inside a line).
+ * which sits inside a line). An arrow also gives `inside`, the line to write
+ * in under its title, unless the line after (`nextLevel`) is already in it.
  */
-export function afterMarker(line, found, { lineHasObjects = false } = {}) {
+export function afterMarker(line, found, { lineHasObjects = false, nextLevel = null } = {}) {
   if (!found) return null;
   const refused = { refused: true };
   // Inside code nothing is markdown.
@@ -55,7 +56,10 @@ export function afterMarker(line, found, { lineHasObjects = false } = {}) {
       return set({ kind: 'code' });
     case 'details':
       if (line.arrow !== 'none' || lineHasObjects) return refused;
-      return set({ arrow: 'open' });
+      return {
+        ...set({ arrow: 'open' }),
+        ...(nextLevel != null && nextLevel > (line.level || 0) ? {} : { inside: { ...PLAIN, level: (line.level || 0) + 1 } })
+      };
     case 'bulletList':
     case 'orderedList':
     case 'taskList': {
@@ -70,6 +74,10 @@ export function afterMarker(line, found, { lineHasObjects = false } = {}) {
         start: list === 'numbered' ? found.start : null
       });
     }
+    case 'horizontalRule':
+      // A divider sits inside a line (the editor puts it there), but an
+      // arrow's title holds writing only, as it is stored.
+      return line.arrow !== 'none' ? refused : null;
     default:
       return null;
   }
@@ -105,6 +113,103 @@ export function afterTab(line, { shift }) {
   if (line.list === 'none') return line;
   const level = Math.max(0, line.level + (shift ? -1 : 1));
   return level === line.level ? line : { ...line, level };
+}
+
+const MARKS = new Set(['bullet', 'numbered', 'checkbox']);
+
+/**
+ * How deep a plain line may sit at `i`: inside every arrow it is under, and
+ * no deeper -- only lists and arrow contents have levels (the design).
+ */
+function plainLevelAt(lines, i, level) {
+  let want = level;
+  for (let j = i - 1; j >= 0 && want > 0; j--) {
+    const above = lines[j];
+    if ((above.level || 0) >= want) continue;
+    // The nearest line above that is shallower: an arrow's title one level
+    // up holds this line; anything else does not.
+    if (above.arrow !== 'none' && above.level === want - 1) return want;
+    want = above.level || 0;
+    if (above.arrow !== 'none') return want + 1;
+  }
+  return 0;
+}
+
+/**
+ * Backspace at the start of line `i`: its marks come off one at a time, the
+ * one nearest the writing first -- the list's mark, then the arrow, then the
+ * kind -- and only a plain line joins the line above (null: the editor's
+ * own Backspace). A list line keeps its place under the item above as a line
+ * that continues it, as a word processor keeps the indent.
+ */
+export function afterBackspace(lines, i) {
+  const line = lines[i];
+  if (!line) return null;
+  const level = line.level || 0;
+  if (MARKS.has(line.list)) {
+    for (let j = i - 1; j >= 0; j--) {
+      const above = lines[j];
+      if ((above.level || 0) > level) continue;
+      if ((above.level || 0) === level && above.list !== 'none') return { ...line, list: 'continues', checked: false, start: null };
+      break;
+    }
+    return { ...line, list: 'none', checked: false, start: null, level: plainLevelAt(lines, i, level) };
+  }
+  if (line.list === 'continues') return { ...line, list: 'none', level: plainLevelAt(lines, i, level) };
+  if (line.arrow !== 'none') return { ...line, arrow: 'none' };
+  if (line.kind !== 'plain' && line.kind !== 'code') return { ...line, kind: 'plain' };
+  return null;
+}
+
+/**
+ * Every line's level made one it can have, worked out from the whole note
+ * (the first rule in CLAUDE.md: what is kept by events gets recomputed, and
+ * absolutely). Only lists and what an arrow holds have levels: a list line
+ * sits at most one level under an item or an arrow above it; a plain line
+ * only inside the arrows it is under; a line continuing an item needs the
+ * item. Lines already right are returned as they were.
+ */
+export function normaliseLevels(lines) {
+  const out = [];
+  lines.forEach((line, i) => {
+    const level = line.level || 0;
+    let next = line;
+    const prev = out[i - 1];
+    if (MARKS.has(line.list)) {
+      const holds = prev && (prev.list !== 'none' || prev.arrow !== 'none');
+      const allowed = prev ? (prev.level || 0) + (holds ? 1 : 0) : 0;
+      if (level > allowed) next = { ...line, level: allowed };
+    } else if (line.list === 'continues') {
+      let item = false;
+      for (let j = i - 1; j >= 0; j--) {
+        const above = out[j];
+        if ((above.level || 0) > level) continue;
+        item = (above.level || 0) === level && above.list !== 'none';
+        break;
+      }
+      if (!item) next = { ...line, list: 'none', level: plainLevelAt(out.concat([line]), i, level) };
+    } else {
+      const allowed = plainLevelAt(out.concat([line]), i, level);
+      if (allowed !== level) next = { ...line, level: allowed };
+    }
+    out.push(next);
+  });
+  return out;
+}
+
+/**
+ * The arrows with no line inside them (by index): an arrow always holds one,
+ * as it is stored, so the editor gives each a line to write in rather than
+ * one appearing the next time the note opens.
+ */
+export function arrowsWithNothingInside(lines) {
+  const out = [];
+  lines.forEach((line, i) => {
+    if (line.arrow === 'none') return;
+    const next = lines[i + 1];
+    if (!next || (next.level || 0) <= (line.level || 0)) out.push(i);
+  });
+  return out;
 }
 
 /**

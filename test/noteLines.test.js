@@ -143,3 +143,12 @@ test('pasting what lines cannot hold keeps every word, as plain lines', () => {
 test('pasting what lines can hold converts it as opening a note does', () => {
   assert.deepEqual(linesFromPaste(notes.nestedThreeDeep), linesFrom(notes.nestedThreeDeep).doc);
 });
+
+test('every note, as opened, already has levels it can have, so working them out again changes nothing', async () => {
+  const { normaliseLevels } = await import('../src/utils/lineRules.js');
+  for (const [name, note] of Object.entries(notes)) {
+    if (name in declines) continue;
+    const attrs = linesFrom(note).doc.content.map(l => l.attrs);
+    assert.deepEqual(normaliseLevels(attrs), attrs, name);
+  }
+});

@@ -45,7 +45,7 @@ def finished(obj, res):
     if 'error' in out:
         print('lab:', out['error'])
     else:
-        rules = {0: 'lab', 1: 'marker stayed', 2: 'wrong shape', 3: 'moved', 4: 'undo', 5: 'save', 6: 'caret', 7: 'refused changed'}
+        rules = {0: 'lab', 1: 'marker stayed', 2: 'wrong shape', 3: 'moved', 4: 'undo', 5: 'save', 6: 'caret', 7: 'refused changed', 8: 'mark size', 9: 'numbers'}
         reds = [r for r in out['list'] if not r['pass']]
         print(f"WebKitGTK {WebKit2.get_major_version()}.{WebKit2.get_minor_version()}: {len(out['list']) - len(reds)} of {len(out['list'])} green")
         for r in reds:
@@ -76,13 +76,23 @@ def loaded(v, event):
     if event == WebKit2.LoadEvent.FINISHED:
         GLib.timeout_add(3000, run)
 
+def progress():
+    def shown(obj, res):
+        try:
+            print('  ...', json.loads(view.evaluate_javascript_finish(res).to_json(0)), flush=True)
+        except Exception:
+            pass
+    view.evaluate_javascript('window.__markdownLab ? window.__markdownLab.progress : "opening"', -1, None, None, None, shown)
+    return True
+
 def give_up():
     print('lab: timed out')
     Gtk.main_quit()
     return False
 
 view.connect('load-changed', loaded)
-GLib.timeout_add(600000, give_up)
+GLib.timeout_add(30000, progress)
+GLib.timeout_add(1500000, give_up)  # two tables now (today's editor and lines)
 view.load_uri(f'{base}/?lab=markdown')
 Gtk.main()
 # Closed before the folder goes: tearing WebKit down at exit with a page

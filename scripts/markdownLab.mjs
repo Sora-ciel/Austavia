@@ -27,7 +27,7 @@ const args = process.argv.slice(2);
 const opt = (name, fallback) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : fallback; };
 const url = `${opt('--url', 'http://localhost:5173')}/?lab=markdown`;
 const keys = Number(opt('--keys', 0)) || 0;
-const RULES = { 0: 'lab', 1: 'marker stayed', 2: 'wrong shape', 3: 'moved', 4: 'undo', 5: 'save', 6: 'caret', 7: 'refused changed' };
+const RULES = { 0: 'lab', 1: 'marker stayed', 2: 'wrong shape', 3: 'moved', 4: 'undo', 5: 'save', 6: 'caret', 7: 'refused changed', 8: 'mark size', 9: 'numbers' };
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/snap/bin/chromium', headless: true });
 const page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();

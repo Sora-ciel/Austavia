@@ -78,11 +78,17 @@
   color: color-mix(in srgb, currentColor 70%, transparent);
 }
 
-/* Code, a divider, a newer part: at their level, as today. */
-.tiptap-inner pre.line {
-  display: block;
-  margin: 0.5em 0 0.5em calc(var(--line-level, 0) * var(--line-indent));
+/* Code: drawn as a line, its writing in a <pre> as today's. A divider and a
+   newer part sit at their level. */
+.tiptap-inner .line[data-kind='code'] { margin: 0.5em 0; font-family: monospace; }
+.tiptap-inner .line[data-kind='code'] > .line-text {
+  margin: 0;
   padding: 10px 12px;
+  border-radius: 6px;
+  white-space: pre;
+  overflow-x: auto;
+  font: inherit;
+  background: color-mix(in srgb, currentColor 7%, transparent);
 }
 .tiptap-inner div.line:has(> hr) { display: block; }
 

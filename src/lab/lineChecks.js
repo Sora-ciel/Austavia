@@ -3,7 +3,8 @@
  * a note opened as lines is not an edit; what it saves, today's editor reads
  * as the same lines; a note lines cannot hold opens in today's editor
  * unchanged, also when it arrives later; a paste keeps every word; undo
- * gives back the lines before. Each returns the problems it found.
+ * gives back the lines before; Enter, Tab and Backspace do what the rules
+ * say. Each returns the problems it found.
  */
 import { tick } from 'svelte';
 import { getSchema, getHTMLFromFragment } from '@tiptap/core';
@@ -11,10 +12,11 @@ import { Node as PMNode } from '@tiptap/pm/model';
 import { nestedExtensions } from '../editor/nestedExtensions.js';
 import { storedFromLines } from '../editor/lineStorage.js';
 import { linesFrom, sameLines } from '../utils/noteLines.js';
-import { mountEditor, undoKey } from './labRun.js';
+import { mountEditor, undoKey, typeInto } from './labRun.js';
 import fixtures from '../../test/fixtures/nestedNotes.json';
 
 const frame = () => new Promise(r => requestAnimationFrame(() => r()));
+// (keys: runKeyChecks below)
 const wait = ms => new Promise(r => setTimeout(r, ms));
 let schema = null;
 /** A fixture as the HTML today's editor stores it. */
@@ -37,7 +39,7 @@ const textsOf = node => [...node.childNodes].flatMap(child => (child.nodeType ==
 const wordsOf = doc => doc.textBetween(0, doc.content.size, ' ', ' ').replace(/\s+/g, ' ').trim();
 
 export async function runLineChecks(target) {
-  const problems = { openQuietly: [], todayReadsIt: [], declinedUnchanged: [], arrivesDeclined: [], paste: [], undo: [] };
+  const problems = { openQuietly: [], todayReadsIt: [], declinedUnchanged: [], arrivesDeclined: [], paste: [], undo: [], keys: [] };
   const names = Object.keys(fixtures.notes);
 
   for (const name of names) {
@@ -115,5 +117,60 @@ export async function runLineChecks(target) {
     target.replaceChildren();
   }
 
+  problems.keys = await runKeyChecks(target);
+  return problems;
+}
+
+const press = (view, key, shiftKey = false) =>
+  view.dom.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true }));
+const settingsShown = editor => {
+  const out = [];
+  editor.state.doc.forEach(n => out.push(`${n.attrs.kind}/${n.attrs.list}/${n.attrs.level}${n.attrs.arrow !== 'none' ? '/' + n.attrs.arrow : ''}:${n.textContent}`));
+  return out.join(' | ');
+};
+
+/**
+ * Enter, Tab and Backspace carried out in the real editor, as lineRules.js
+ * decides them -- a decision nothing carries out is a comment with a test
+ * suite (CLAUDE.md).
+ */
+async function runKeyChecks(target) {
+  const problems = [];
+  const cases = [
+    { name: 'Enter on a bullet line makes a bullet line', lines: [['bullet', 0, 'a‸']], keys: [['Enter']], want: 'plain/bullet/0:a | plain/bullet/0:' },
+    { name: 'Enter on an empty indented bullet line moves it out one level', lines: [['bullet', 0, 'a'], ['bullet', 1, '‸']], keys: [['Enter']], want: 'plain/bullet/0:a | plain/bullet/0:' },
+    { name: 'Enter on an empty bullet line at level 0 makes it plain', lines: [['bullet', 0, 'a'], ['bullet', 0, '‸']], keys: [['Enter']], want: 'plain/bullet/0:a | plain/none/0:' },
+    { name: 'Tab moves a list line in, Shift+Tab out', lines: [['bullet', 0, 'a'], ['bullet', 0, '‸b']], keys: [['Tab']], want: 'plain/bullet/0:a | plain/bullet/1:b' },
+    { name: 'Shift+Tab moves a list line out', lines: [['bullet', 0, 'a'], ['bullet', 1, '‸b']], keys: [['Tab', true]], want: 'plain/bullet/0:a | plain/bullet/0:b' },
+    { name: 'Tab cannot put the first line of a list deeper than anything holds', lines: [['none', 0, 'x'], ['bullet', 0, '‸b']], keys: [['Tab']], want: 'plain/none/0:x | plain/bullet/0:b' },
+    { name: 'Backspace at the start of a bullet line keeps it under the item above', lines: [['bullet', 0, 'a'], ['bullet', 0, '‸b']], keys: [['Backspace']], want: 'plain/bullet/0:a | plain/continues/0:b' },
+    { name: 'Backspace again joins it to the line above', lines: [['bullet', 0, 'a'], ['continues', 0, '‸b']], keys: [['Backspace'], ['Backspace']], want: 'plain/bullet/0:ab' },
+    { name: 'Enter on an arrow title makes the first line inside it', lines: [['arrow', 0, 'T‸'], ['none', 1, 'in']], keys: [['Enter']], want: 'plain/none/0/open:T | plain/none/1: | plain/none/1:in' },
+    { name: '". " on an arrow title lets out what it held', lines: [['arrow', 0, '‸T'], ['none', 1, 'in']], type: '. ', want: 'plain/none/0:T | plain/none/0:in' },
+    { name: 'an arrow made with ">> " has a line to write in', lines: [['none', 0, '‸T']], type: '>> ', want: 'plain/none/0/open:T | plain/none/1:' },
+    { name: 'a numbered list goes on counting after Enter', lines: [['numbered', 0, 'a‸']], keys: [['Enter']], want: 'plain/numbered/0:a | plain/numbered/0:' }
+  ];
+  for (const c of cases) {
+    const content = c.lines.map(([list, level, text]) => ({
+      type: 'line',
+      attrs: { kind: 'plain', list: list === 'arrow' ? 'none' : list, level, checked: false, start: null, arrow: list === 'arrow' ? 'open' : 'none' },
+      content: [{ type: 'text', text }]
+    }));
+    const m = await mountEditor(target, storedFromLines({ type: 'doc', content }), { lines: true });
+    await wait(100);
+    let caret = null;
+    m.editor.state.doc.descendants((node, pos) => { if (caret === null && node.isText && node.text.includes('‸')) caret = pos + node.text.indexOf('‸'); });
+    m.editor.chain().focus().command(({ tr }) => { tr.delete(caret, caret + 1); return true; }).setTextSelection(caret).run();
+    if (c.type) await typeInto(m.editor.view, c.type);
+    for (const [key, shift] of c.keys || []) {
+      press(m.editor.view, key, shift);
+      await frame();
+    }
+    await wait(100);
+    const got = settingsShown(m.component.editorForLab());
+    if (got !== c.want) problems.push(`${c.name}: ${got} (expected ${c.want})`);
+    m.destroy();
+    target.replaceChildren();
+  }
   return problems;
 }

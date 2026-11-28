@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { PLAIN, afterMarker, afterEnter, afterTab, numbers } from '../src/utils/lineRules.js';
+import { PLAIN, afterMarker, afterEnter, afterTab, afterBackspace, normaliseLevels, arrowsWithNothingInside, numbers } from '../src/utils/lineRules.js';
 import { shortcutFor } from '../src/utils/markdownShortcuts.js';
 
 // Asked by Sora, 2026-11-28: writing should follow rules "with a hierarchy
@@ -145,4 +145,73 @@ test('Tab moves a list line one level in, Shift+Tab one level out; a plain line 
 
 test("an arrow's title cannot become code, which is a block and not a line", () => {
   assert.deepEqual(afterMarker(line({ arrow: 'open' }), shortcutFor('``` ')), { refused: true });
+});
+
+// Backspace at the start of a line takes off its marks one at a time, the
+// nearest to the writing first, before it joins the line to the one above.
+test('Backspace at the start of a list line takes its mark off and keeps it under the item above', () => {
+  const lines = [line({ list: 'bullet' }), line({ list: 'bullet' })];
+  assert.deepEqual(afterBackspace(lines, 1), line({ list: 'continues' }));
+});
+
+test('Backspace on the first line of a list makes it plain', () => {
+  assert.deepEqual(afterBackspace([plain, line({ list: 'numbered', start: 1 })], 1), PLAIN);
+});
+
+test('Backspace on a list line inside an arrow keeps it inside the arrow', () => {
+  const lines = [line({ arrow: 'open' }), line({ list: 'bullet', level: 1 })];
+  assert.deepEqual(afterBackspace(lines, 1), line({ level: 1 }));
+});
+
+test('Backspace on a line that continues an item makes it plain', () => {
+  assert.deepEqual(afterBackspace([line({ list: 'bullet' }), line({ list: 'continues' })], 1), PLAIN);
+});
+
+test('Backspace on an arrow title takes the arrow off, then a heading becomes plain writing', () => {
+  assert.deepEqual(afterBackspace([line({ arrow: 'open', kind: 'heading2' })], 0), line({ kind: 'heading2' }));
+  assert.deepEqual(afterBackspace([line({ kind: 'heading2' })], 0), PLAIN);
+  assert.deepEqual(afterBackspace([line({ kind: 'quote' })], 0), PLAIN);
+});
+
+test('Backspace at the start of plain writing joins it to the line above, as always', () => {
+  assert.equal(afterBackspace([plain, plain], 1), null);
+});
+
+test('">> " makes a line to write in inside the arrow, unless there is one already', () => {
+  assert.deepEqual(afterMarker(plain, shortcutFor('>> ')).inside, line({ level: 1 }));
+  assert.deepEqual(afterMarker(line({ level: 1 }), shortcutFor('>> '), { nextLevel: 1 }).inside, line({ level: 2 }));
+  assert.equal(afterMarker(plain, shortcutFor('>> '), { nextLevel: 1 }).inside, undefined);
+});
+
+// Levels are worked out again from the whole note after every change (the
+// first rule in CLAUDE.md): only lists and what an arrow holds have levels,
+// so a line left deeper than that -- an arrow taken off, a line moved in
+// with nothing to sit under -- comes back to where it can be.
+test('lines an arrow held come out with it when the arrow is taken off', () => {
+  assert.deepEqual(normaliseLevels([plain, line({ level: 1 }), line({ list: 'bullet', level: 1 })]).map(l => l.level), [0, 0, 0]);
+});
+
+test('a list line cannot sit deeper than one level under the line above', () => {
+  assert.deepEqual(normaliseLevels([line({ list: 'bullet' }), line({ list: 'bullet', level: 3 })]).map(l => l.level), [0, 1]);
+  assert.deepEqual(normaliseLevels([plain, line({ list: 'bullet', level: 1 })]).map(l => l.level), [0, 0]);
+});
+
+test('a line continuing an item with no item above becomes plain', () => {
+  assert.deepEqual(normaliseLevels([plain, line({ list: 'continues' })])[1], PLAIN);
+});
+
+test('levels that are already right are left as they are', () => {
+  const lines = [line({ arrow: 'open' }), line({ level: 1 }), line({ list: 'numbered', level: 1 }), line({ list: 'bullet', level: 2 }), line({ list: 'continues', level: 1 }), plain];
+  assert.deepEqual(normaliseLevels(lines), lines);
+});
+
+test("an arrow's title holds writing only, so a divider typed in it stays as typed", () => {
+  assert.deepEqual(afterMarker(line({ arrow: 'open' }), shortcutFor('Title ---')), { refused: true });
+  assert.equal(afterMarker(plain, shortcutFor('Title ---')), null);
+});
+
+test('an arrow always holds a line, so one left empty gets one to write in', () => {
+  assert.deepEqual(arrowsWithNothingInside([line({ arrow: 'open' }), plain, line({ arrow: 'closed', level: 1 }), line({ level: 2 })]), [0]);
+  assert.deepEqual(arrowsWithNothingInside([line({ arrow: 'open' })]), [0]);
+  assert.deepEqual(arrowsWithNothingInside([line({ arrow: 'open' }), line({ level: 1 })]), []);
 });

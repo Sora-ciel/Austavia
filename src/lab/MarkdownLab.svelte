@@ -11,6 +11,8 @@
   import { runLegacy } from './legacyRun.js';
   import { LINE_NOTES, mountLines, checkMarkSizes, timeLongNote } from './linesLab.js';
   import { runLineChecks } from './lineChecks.js';
+  import { LINE_PLACES, lineSquares } from '../utils/lineCombos.js';
+  import { runLineSquare } from './lineRun.js';
   import { linesFrom } from '../utils/noteLines.js';
   import fixtures from '../../test/fixtures/nestedNotes.json';
 
@@ -22,7 +24,9 @@
     4: 'undo did not go back',
     5: 'saving changed it',
     6: 'the caret is elsewhere',
-    7: 'a refused marker changed something'
+    7: 'a refused marker changed something',
+    8: "a line's mark is not the line's size",
+    9: 'the numbers are not what the rules give'
   };
 
   let stage;
@@ -33,8 +37,14 @@
   let measures = null;
   let selected = null;
   let replaying = null;
+  let current = '';
 
   const all = squares();
+  // The line editor's table (the line model): its places are kinds of line,
+  // kept apart from today's by a prefix.
+  const lineAll = lineSquares();
+  const total = all.length + lineAll.length;
+  const LINE = 'line:';
   const key = (placeId, markerId) => `${placeId}·${markerId}`;
   $: greens = Object.values(results).filter(r => r.pass).length;
 
@@ -46,8 +56,17 @@
     measures = await measureIndents(stage);
     const list = [];
     for (const square of all) {
+      current = `${square.place.id}·${square.marker.id}`;
       const r = await runSquare(square, { target: stage, measures });
       const entry = { place: square.place.id, marker: square.marker.id, typed: square.marker.typed, outcome: square.expected.outcome, pass: r.pass, broken: r.broken };
+      results[key(entry.place, entry.marker)] = entry;
+      list.push(entry);
+      done += 1;
+    }
+    for (const square of lineAll) {
+      current = `${LINE}${square.place.id}·${square.marker.id}`;
+      const r = await runLineSquare(square, { target: stage });
+      const entry = { place: LINE + square.place.id, marker: square.marker.id, typed: square.marker.typed, outcome: square.expected.outcome, pass: r.pass, broken: r.broken };
       results[key(entry.place, entry.marker)] = entry;
       list.push(entry);
       done += 1;
@@ -60,8 +79,11 @@
     if (replaying) replaying();
     replaying = null;
     measures = measures || await measureIndents(stage);
+    const lineSquare = entry.place.startsWith(LINE) && lineAll.find(s => LINE + s.place.id === entry.place && s.marker.id === entry.marker);
     const square = all.find(s => s.place.id === entry.place && s.marker.id === entry.marker);
-    const r = await runSquare(square, { target: replayStage, measures, slow: true });
+    const r = lineSquare
+      ? await runLineSquare(lineSquare, { target: replayStage, slow: true })
+      : await runSquare(square, { target: replayStage, measures, slow: true });
     replaying = r.destroy;
   }
 
@@ -97,6 +119,8 @@
     showLines();
     window.__markdownLab = {
       lines: { check: checkLines, show: showLines, notes: LINE_NOTES },
+      /** How far a run has got, and the square it is on (for the runners). */
+      get progress() { return `${done} of ${total}, at ${current}`; },
       run,
       get results() { return Object.values(results); },
       /** Old notes, pastes and copies (legacyRun.js), for the runner. */
@@ -116,12 +140,12 @@
        */
       async runWithKeys(placeId, markerId) {
         measures = measures || await measureIndents(stage);
+        const type = () => new Promise(resolve => { window.__markdownLab.typed = resolve; window.__markdownLab.ready = true; });
+        const lineSquare = placeId.startsWith(LINE) && lineAll.find(s => LINE + s.place.id === placeId && s.marker.id === markerId);
         const square = all.find(s => s.place.id === placeId && s.marker.id === markerId);
-        const r = await runSquare(square, {
-          target: stage,
-          measures,
-          type: () => new Promise(resolve => { window.__markdownLab.typed = resolve; window.__markdownLab.ready = true; })
-        });
+        const r = lineSquare
+          ? await runLineSquare(lineSquare, { target: stage, type })
+          : await runSquare(square, { target: stage, measures, type });
         window.__markdownLab.ready = false;
         return { place: placeId, marker: markerId, pass: r.pass, broken: r.broken };
       }
@@ -142,7 +166,7 @@
   async function copyReds() {
     const reds = Object.values(results).filter(r => !r.pass);
     report = [
-      `Markdown lab: ${greens} of ${all.length} green · ${navigator.userAgent}`,
+      `Markdown lab: ${greens} of ${total} green · ${navigator.userAgent}`,
       measures ? `indents: ${Object.entries(measures.indents).map(([k, v]) => `${k} ${v}px`).join(' · ')}` : '',
       ...reds.map(r => `${r.place} · ${r.marker}\n  ${summary(r).split('\n').join('\n  ')}`)
     ].filter(Boolean).join('\n');
@@ -160,9 +184,9 @@
     <h1>Markdown lab</h1>
     <p>Every marker typed into every place in the real editor. Green holds; red breaks — pick one to see why and replay it.</p>
     <div class="bar">
-      <button on:click={run} disabled={running}>{running ? `Running ${done} / ${all.length}` : 'Run all'}</button>
-      {#if done && !running}<span>{greens} of {all.length} green</span>{/if}
-      {#if done && !running && greens < all.length}
+      <button on:click={run} disabled={running}>{running ? `Running ${done} / ${total}` : 'Run all'}</button>
+      {#if done && !running}<span>{greens} of {total} green</span>{/if}
+      {#if done && !running && greens < total}
         <button on:click={copyReds}>{reportCopied ? 'Copied — paste it in a message' : 'Copy the red squares'}</button>
       {/if}
       {#if measures}
@@ -206,12 +230,43 @@
         {/each}
       </tbody>
     </table>
+    <h2>The line editor</h2>
+    <table class="grid">
+      <thead>
+        <tr>
+          <th></th>
+          {#each MARKERS as m}<th title={m.kind}><code>{m.typed}</code></th>{/each}
+        </tr>
+      </thead>
+      <tbody>
+        {#each LINE_PLACES as p}
+          <tr>
+            <th class="place">{p.label}</th>
+            {#each MARKERS as m}
+              {@const r = results[key(LINE + p.id, m.id)]}
+              <td>
+                <button
+                  class="sq"
+                  class:green={r?.pass}
+                  class:red={r && !r.pass}
+                  class:refused={lineAll.find(s => s.place.id === p.id && s.marker.id === m.id).expected.outcome === 'refused'}
+                  class:picked={selected && selected.place === LINE + p.id && selected.marker === m.id}
+                  title={r ? (r.pass ? 'holds' : summary(r)) : ''}
+                  on:click={() => (selected = r || { place: LINE + p.id, marker: m.id, broken: [], pass: null })}
+                  aria-label={`line editor: ${p.label}, ${m.typed}`}
+                ></button>
+              </td>
+            {/each}
+          </tr>
+        {/each}
+      </tbody>
+    </table>
     <p class="key"><span class="sq green"></span> holds <span class="sq red"></span> breaks <span class="sq refused"></span> should stay plain text</p>
   </div>
 
   {#if selected}
     <section class="detail">
-      <h2>{PLACES.find(p => p.id === selected.place).label} · <code>{MARKERS.find(m => m.id === selected.marker).typed}</code></h2>
+      <h2>{selected.place.startsWith(LINE) ? `line editor: ${LINE_PLACES.find(p => LINE + p.id === selected.place).label}` : PLACES.find(p => p.id === selected.place).label} · <code>{MARKERS.find(m => m.id === selected.marker).typed}</code></h2>
       {#if selected.pass === true}<p>Holds.</p>{/if}
       {#each selected.broken as b}<p><strong>{RULES[b.rule]}</strong> — {b.found}</p>{/each}
       <button on:click={() => replay(selected)}>Replay slowly</button>

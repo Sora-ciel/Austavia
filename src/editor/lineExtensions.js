@@ -14,8 +14,8 @@ import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
-import { numbers } from '../utils/lineRules.js';
-import { Line, lineSettings, settingsOnView } from './lineNode.js';
+import { numbers, normaliseLevels, arrowsWithNothingInside, PLAIN } from '../utils/lineRules.js';
+import { Line, lineSettings, settingsOnView, lineNodeView } from './lineNode.js';
 import { ResizableImage, InlineSeparator, KeptBlock, KeptInline } from './nodes.js';
 import './lineView.css';
 
@@ -38,6 +38,10 @@ const LineCode = /* @__PURE__ */ TipTapNode.create({
   },
   renderHTML({ node }) {
     return ['pre', settingsOnView(node.attrs), ['code', {}, 0]];
+  },
+  // Drawn as a line is, so code in a numbered list shows its number.
+  addNodeView() {
+    return lineNodeView({ code: true });
   }
 });
 
@@ -81,10 +85,59 @@ export function lineDecorations(doc) {
   return DecorationSet.create(doc, decorations);
 }
 
+const levelsKey = /* @__PURE__ */ new PluginKey('lineLevels');
+
+/**
+ * Levels worked out again from the whole note after every change
+ * (lineRules.js, normaliseLevels): an arrow taken off lets out what it held,
+ * a line moved deeper than anything above can hold comes back. And every
+ * arrow holds a line (arrowsWithNothingInside), as it is stored.
+ *
+ * An arrow's title holds writing only, as it is stored (TipTap's
+ * detailsSummary is text): a change that would put a picture, a divider or a
+ * line break in one is not made, as today's editor does not make it.
+ */
+const titleHoldsOnlyWriting = doc => {
+  let ok = true;
+  doc.forEach(node => {
+    if (ok && node.type.name === 'line' && node.attrs.arrow !== 'none') node.forEach(child => { if (!child.isText) ok = false; });
+  });
+  return ok;
+};
+
+function levelsPlugin() {
+  return new Plugin({
+    key: levelsKey,
+    filterTransaction(tr, state) {
+      return !tr.docChanged || titleHoldsOnlyWriting(tr.doc) || !titleHoldsOnlyWriting(state.doc);
+    },
+    appendTransaction(transactions, _old, state) {
+      if (!transactions.some(tr => tr.docChanged)) return null;
+      const nodes = [];
+      state.doc.forEach((node, offset) => nodes.push({ node, offset }));
+      const fixed = normaliseLevels(nodes.map(n => n.node.attrs));
+      let tr = null;
+      fixed.forEach((attrs, i) => {
+        if (attrs === nodes[i].node.attrs) return;
+        tr = tr || state.tr;
+        tr.setNodeMarkup(nodes[i].offset, undefined, { ...nodes[i].node.attrs, ...attrs });
+      });
+      // From the end, so the positions before each stay where they were.
+      for (const i of arrowsWithNothingInside(fixed).reverse()) {
+        tr = tr || state.tr;
+        const after = nodes[i].offset + nodes[i].node.nodeSize;
+        tr.insert(after, state.schema.nodes.line.create({ ...PLAIN, level: (fixed[i].level || 0) + 1 }));
+      }
+      return tr && tr.setMeta('addToHistory', false);
+    }
+  });
+}
+
 const LineDrawing = /* @__PURE__ */ Extension.create({
   name: 'lineDrawing',
   addProseMirrorPlugins() {
     return [
+      levelsPlugin(),
       new Plugin({
         key: linesKey,
         state: {

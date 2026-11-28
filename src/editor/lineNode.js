@@ -65,6 +65,108 @@ function changeAt(editor, getPos, change) {
   editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...change(node.attrs) }));
 }
 
+/**
+ * How a block of a lines document is drawn: its mark (an arrow, a bullet, a
+ * number, a checkbox) beside its writing, inside the line so it takes the
+ * line's size. Lines and code (`code: true`) both.
+ */
+export function lineNodeView({ code = false } = {}) {
+  return ({ node: first, getPos, editor, decorations: firstDecorations }) => {
+    let node = first;
+    const dom = document.createElement('div');
+    const mark = document.createElement('span');
+    mark.className = 'line-mark';
+    mark.contentEditable = 'false';
+    // Code keeps its writing in a <pre><code>, as today's does.
+    const text = document.createElement(code ? 'pre' : 'div');
+    text.className = 'line-text';
+    const writing = code ? text.appendChild(document.createElement('code')) : text;
+    dom.append(mark, text);
+
+    let arrowButton = null;
+    let listMark = null;
+    let drawnList = null;
+    let number = null;
+
+    const draw = decorations => {
+      const a = node.attrs;
+      for (const [k, v] of Object.entries(settingsOnView(a))) {
+        if (k === 'class') dom.classList.add(v);
+        else if (k === 'style') dom.style.setProperty('--line-level', String(a.level || 0));
+        else dom.setAttribute(k, v);
+      }
+      // The arrow, beside the line's own mark.
+      if (a.arrow !== 'none' && !arrowButton) {
+        arrowButton = document.createElement('button');
+        arrowButton.type = 'button';
+        arrowButton.className = 'line-arrow';
+        arrowButton.tabIndex = -1;
+        arrowButton.addEventListener('mousedown', event => {
+          event.preventDefault();
+          event.stopPropagation();
+          changeAt(editor, getPos, attrs => ({ arrow: attrs.arrow === 'closed' ? 'open' : 'closed' }));
+        });
+        mark.prepend(arrowButton);
+      } else if (a.arrow === 'none' && arrowButton) {
+        arrowButton.remove();
+        arrowButton = null;
+      }
+      if (arrowButton) {
+        arrowButton.classList.toggle('is-open', a.arrow === 'open');
+        arrowButton.setAttribute('aria-label', a.arrow === 'open' ? 'Fold away' : 'Unfold');
+      }
+      // The list's mark: a checkbox is the app's own (app.css), a bullet
+      // and a number are drawn in the line's font.
+      if (drawnList !== a.list) {
+        listMark?.remove();
+        listMark = null;
+        drawnList = a.list;
+        if (a.list === 'checkbox') {
+          listMark = document.createElement('input');
+          listMark.type = 'checkbox';
+          listMark.tabIndex = -1;
+          listMark.addEventListener('mousedown', event => event.preventDefault());
+          listMark.addEventListener('click', event => {
+            event.preventDefault();
+            changeAt(editor, getPos, attrs => ({ checked: !attrs.checked }));
+          });
+        } else if (a.list === 'bullet' || a.list === 'numbered') {
+          listMark = document.createElement('span');
+          listMark.className = a.list === 'bullet' ? 'line-bullet' : 'line-number';
+        }
+        if (listMark) mark.append(listMark);
+      }
+      if (listMark && a.list === 'checkbox') {
+        listMark.checked = Boolean(a.checked);
+        dom.setAttribute('data-checked', String(Boolean(a.checked)));
+      }
+      const shown = (decorations || []).find(d => d.spec?.lineNumber != null)?.spec.lineNumber ?? null;
+      if (a.list === 'numbered' && shown !== number) {
+        number = shown;
+        listMark.textContent = number == null ? '' : `${number}.`;
+      } else if (a.list !== 'numbered') {
+        number = null;
+      }
+    };
+    draw(firstDecorations);
+
+    return {
+      dom,
+      contentDOM: writing,
+      update(updated, decorations) {
+        if (updated.type !== node.type) return false;
+        node = updated;
+        draw(decorations);
+        return true;
+      },
+      // The mark is the view's own: clicks on it are not the editor's, and
+      // what it changes in its own elements is not somebody typing.
+      stopEvent: event => mark.contains(event.target),
+      ignoreMutation: mutation => mutation.type !== 'selection' && !text.contains(mutation.target)
+    };
+  };
+}
+
 export const Line = /* @__PURE__ */ TipTapNode.create({
   name: 'line',
   group: 'block',
@@ -85,97 +187,6 @@ export const Line = /* @__PURE__ */ TipTapNode.create({
   },
 
   addNodeView() {
-    return ({ node: first, getPos, editor, decorations: firstDecorations }) => {
-      let node = first;
-      const dom = document.createElement('div');
-      const mark = document.createElement('span');
-      mark.className = 'line-mark';
-      mark.contentEditable = 'false';
-      const text = document.createElement('div');
-      text.className = 'line-text';
-      dom.append(mark, text);
-
-      let arrowButton = null;
-      let listMark = null;
-      let drawnList = null;
-      let number = null;
-
-      const draw = decorations => {
-        const a = node.attrs;
-        for (const [k, v] of Object.entries(settingsOnView(a))) {
-          if (k === 'class') dom.classList.add(v);
-          else if (k === 'style') dom.style.setProperty('--line-level', String(a.level || 0));
-          else dom.setAttribute(k, v);
-        }
-        // The arrow, beside the line's own mark.
-        if (a.arrow !== 'none' && !arrowButton) {
-          arrowButton = document.createElement('button');
-          arrowButton.type = 'button';
-          arrowButton.className = 'line-arrow';
-          arrowButton.tabIndex = -1;
-          arrowButton.addEventListener('mousedown', event => {
-            event.preventDefault();
-            event.stopPropagation();
-            changeAt(editor, getPos, attrs => ({ arrow: attrs.arrow === 'closed' ? 'open' : 'closed' }));
-          });
-          mark.prepend(arrowButton);
-        } else if (a.arrow === 'none' && arrowButton) {
-          arrowButton.remove();
-          arrowButton = null;
-        }
-        if (arrowButton) {
-          arrowButton.classList.toggle('is-open', a.arrow === 'open');
-          arrowButton.setAttribute('aria-label', a.arrow === 'open' ? 'Fold away' : 'Unfold');
-        }
-        // The list's mark: a checkbox is the app's own (app.css), a bullet
-        // and a number are drawn in the line's font.
-        if (drawnList !== a.list) {
-          listMark?.remove();
-          listMark = null;
-          drawnList = a.list;
-          if (a.list === 'checkbox') {
-            listMark = document.createElement('input');
-            listMark.type = 'checkbox';
-            listMark.tabIndex = -1;
-            listMark.addEventListener('mousedown', event => event.preventDefault());
-            listMark.addEventListener('click', event => {
-              event.preventDefault();
-              changeAt(editor, getPos, attrs => ({ checked: !attrs.checked }));
-            });
-          } else if (a.list === 'bullet' || a.list === 'numbered') {
-            listMark = document.createElement('span');
-            listMark.className = a.list === 'bullet' ? 'line-bullet' : 'line-number';
-          }
-          if (listMark) mark.append(listMark);
-        }
-        if (listMark && a.list === 'checkbox') {
-          listMark.checked = Boolean(a.checked);
-          dom.setAttribute('data-checked', String(Boolean(a.checked)));
-        }
-        const shown = (decorations || []).find(d => d.spec?.lineNumber != null)?.spec.lineNumber ?? null;
-        if (a.list === 'numbered' && shown !== number) {
-          number = shown;
-          listMark.textContent = number == null ? '' : `${number}.`;
-        } else if (a.list !== 'numbered') {
-          number = null;
-        }
-      };
-      draw(firstDecorations);
-
-      return {
-        dom,
-        contentDOM: text,
-        update(updated, decorations) {
-          if (updated.type !== node.type) return false;
-          node = updated;
-          draw(decorations);
-          return true;
-        },
-        // The mark is the view's own: clicks on it are not the editor's, and
-        // what it changes in its own elements is not somebody typing.
-        stopEvent: event => mark.contains(event.target),
-        ignoreMutation: mutation => mutation.type !== 'selection' && !text.contains(mutation.target)
-      };
-    };
+    return lineNodeView();
   }
 });

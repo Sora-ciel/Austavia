@@ -5,10 +5,12 @@
   import { attachSmoothCaret } from '../utils/smoothCaret.js';
   let detachCaret = () => {};
   import { nestedExtensions } from '../editor/nestedExtensions.js';
+  import { finder, markShortcutRule } from '../editor/inputRules.js';
+  import { LineInput } from '../editor/lineInput.js';
   import { lineExtensions } from '../editor/lineExtensions.js';
   import { linesForStored, linesForHistory, storedFromLines, markdownFromLines, lineClipboard } from '../editor/lineStorage.js';
   import { storedAs, wrapLooseInline } from '../utils/noteFormat.js';
-  import { shortcutFor, markShortcutFor, refusedIn, listSwitch, onlyRemovesMarker } from '../utils/markdownShortcuts.js';
+  import { shortcutFor, refusedIn, listSwitch, onlyRemovesMarker } from '../utils/markdownShortcuts.js';
   import { fitSeparatorsTogether } from '../utils/separatorFit.js';
   import { imagesFrom, hasImage } from '../utils/pastedImages.js';
   import { pasteKind } from '../utils/pasteIntent.js';
@@ -718,20 +720,13 @@
    * Its mark rules stay (bold, italic, strike, code), and the picture's.
    * A new part with shortcuts of its own has to be named here to have them.
    */
-  const SHORTCUTS_ON = ['bold', 'italic', 'strike', 'code', 'image', 'aggregateMarkdown'];
+  // lineInput: the line editor's own markers (src/editor/lineInput.js).
+  const SHORTCUTS_ON = ['bold', 'italic', 'strike', 'code', 'image', 'aggregateMarkdown', 'lineInput'];
 
   const AggregateMarkdown = Extension.create({
     name: 'aggregateMarkdown',
 
     addInputRules() {
-      // TipTap wants { index, text, data } back from a finder — an object, not
-      // a match array. Handing it an array makes it read `.text` off it, get
-      // undefined, and throw on the length of it.
-      const finder = (decide) => (text) => {
-        const found = decide(text);
-        return found ? { index: found.index, text: found.text, data: found } : null;
-      };
-
       return [
         new InputRule({
           find: finder(shortcutFor),
@@ -846,21 +841,7 @@
           }
         }),
 
-        new InputRule({
-          find: finder(markShortcutFor),
-          handler: ({ chain, range, match }) => {
-            const found = match.data;
-            const mark = { bold: 'bold', italic: 'italic', strike: 'strike', code: 'code' }[found.kind];
-            if (!mark) return;
-
-            chain()
-              .deleteRange(range)
-              .insertContent({ type: 'text', marks: [{ type: mark }], text: found.content })
-              // Or everything typed afterwards is bold as well.
-              .unsetMark(mark)
-              .run();
-          }
-        })
+        markShortcutRule()
       ];
     }
   });
@@ -885,10 +866,11 @@
     editor = new Editor({
       element,
       // The parts, one list for every editor (src/editor/), and what only an
-      // editor someone types into needs. The line editor's markers are its
-      // own (lineRules.js), not today's AggregateMarkdown.
+      // editor someone types into needs. The line editor's markers, Enter,
+      // Tab and Backspace are its own (lineInput.js, deciding in lineRules.js),
+      // not today's AggregateMarkdown.
       extensions: import.meta.env.MODE !== 'production' && lineMode
-        ? lineExtensions({ placeholder, separator, editorOnly: [AtomCaret, SlashTrigger] })
+        ? lineExtensions({ placeholder, separator, editorOnly: [AtomCaret, SlashTrigger, LineInput] })
         : nestedExtensions({ placeholder, separator, editorOnly: [AtomCaret, SlashTrigger, AggregateMarkdown] }),
       // An old note stored as markdown is read just after (putStoredContent).
       content: import.meta.env.MODE !== 'production' && lineMode ? opened.doc : (storedAs(value) === 'markdown' ? '' : (value || '')),
