@@ -184,6 +184,9 @@
     <h1>Markdown lab</h1>
     <p>Every marker typed into every place in the real editor. Green holds; red breaks — pick one to see why and replay it.</p>
     <div class="bar">
+      <!-- Back to the app without restarting it (Sora, 2026-11-28): the lab
+           is the same page with ?lab=markdown, so the app is that page without it. -->
+      <button on:click={() => { location.href = location.pathname; }} disabled={running}>‹ Back to Austavia</button>
       <button on:click={run} disabled={running}>{running ? `Running ${done} / ${total}` : 'Run all'}</button>
       {#if done && !running}<span>{greens} of {total} green</span>{/if}
       {#if done && !running && greens < total}
