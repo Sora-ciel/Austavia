@@ -232,3 +232,20 @@ test('a note with a picture in it keeps fewer undo steps, not a gigabyte of them
   assert.ok(textHistorySize().chars <= MAX_HISTORY_CHARS + 4_000_000);
   assert.equal(canUndoText('photo-note'), true, 'still undoable');
 });
+
+// Asked 2026-11-27 with the markdown lab: after a markdown shortcut, one undo
+// gives back the characters as typed ("# " as text), a second removes them.
+// The editor records the typed state, then asks for a new step before the
+// result; without that, a result written within the same moment as the
+// typing would be folded into the typing's step and one undo would take both.
+import { breakTextStep } from '../src/utils/textHistory.js';
+
+test('a markdown shortcut is its own undo step: undo gives back what was typed', () => {
+  const key = 'shortcut-step';
+  initTextHistory(key, '<p>ab</p>');
+  recordText(key, '<p>ab# </p>');
+  breakTextStep(key);
+  recordText(key, '<p>ab# x</p>'); // within the same moment, and still growing
+  assert.equal(undoText(key).content, '<p>ab# </p>');
+  assert.equal(undoText(key).content, '<p>ab</p>');
+});

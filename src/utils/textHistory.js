@@ -164,6 +164,19 @@ export function recordText(key, content, caret = null) {
   entry.future = [];
 }
 
+/**
+ * The next change starts a step of its own, however soon it comes.
+ *
+ * For a markdown shortcut (asked 2026-11-27, the markdown lab): the editor
+ * records the characters as typed, then breaks the step, so one undo gives
+ * back "# " as text and a second removes it -- rather than the result being
+ * folded into the typing and one undo taking both.
+ */
+export function breakTextStep(key) {
+  if (!key) return;
+  historyFor(key).lastRecordedAt = 0;
+}
+
 /** Steps back. Returns the content to show, or null when there is no past. */
 export function undoText(key) {
   const entry = histories.get(key);

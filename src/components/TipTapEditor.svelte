@@ -1,6 +1,6 @@
 <script>
   import { onMount, onDestroy, createEventDispatcher } from 'svelte';
-  import { Editor, Extension, InputRule, Node as TipTapNode } from '@tiptap/core';
+  import { Editor, Extension, InputRule, Node as TipTapNode, getHTMLFromFragment } from '@tiptap/core';
   import StarterKit from '@tiptap/starter-kit';
   import Placeholder from '@tiptap/extension-placeholder';
   import Image from '@tiptap/extension-image';
@@ -17,13 +17,14 @@
   import { pasteKind } from '../utils/pasteIntent.js';
   import {
     initTextHistory,
+    breakTextStep,
     recordText,
     undoText,
     redoText,
     syncTextHistory
   } from '../utils/textHistory.js';
   import { createUpdateCoalescer } from '../utils/editorUpdates.js';
-  import { Plugin, TextSelection, NodeSelection } from '@tiptap/pm/state';
+  import { Plugin, TextSelection, NodeSelection, EditorState } from '@tiptap/pm/state';
   import { Decoration, DecorationSet } from '@tiptap/pm/view';
   import { stepOver, sideOfClick, needsDrawnCaret, isInlineAtom } from '../utils/atomCaret.js';
   import { heldScrollTop, HOLD_MS } from '../utils/scrollHold.js';
@@ -151,7 +152,12 @@
     const textBefore = documentText(editor.state.doc);
     applyingHistory = true;
     try {
-      editor.commands.setContent(content || '', false);
+      // Spaces kept as they were: a step is the editor's own HTML, where every
+      // space is writing, and reading it the ordinary way dropped a space at
+      // the end of a line -- undo after "# " gave back "#" (the markdown lab,
+      // 2026-11-27). Not for markdown (tasks), which arrives as HTML with line
+      // breaks between its tags that would turn into text.
+      editor.commands.setContent(content || '', emit === 'markdown' ? {} : { parseOptions: { preserveWhitespace: true } });
       // setContent emits an update of its own — the second argument has not
       // suppressed one since TipTap 3, where it became an options object — and
       // what follows was written to run after it. So it goes now rather than in
@@ -266,6 +272,29 @@
   $: pictureRefs = variant !== 'inline';
   async function pictureSource(file) {
     return pictureRefs ? keptPicture(file) : readAsDataUrl(file);
+  }
+
+  /**
+   * A markdown shortcut is its own undo step (asked 2026-11-27, the markdown
+   * lab): one undo gives back the characters as typed -- "# " as text -- and a
+   * second removes them. A shortcut swaps the typed characters for its result
+   * in one go, so the state with the characters as plain text never exists to
+   * be recorded; it is rebuilt here from the rule's own note of what it
+   * replaced (TipTap's input rules keep { from, to, text } on the transaction)
+   * and recorded, then the step is broken so the result comes after it.
+   */
+  function recordTypedBeforeShortcut(transaction) {
+    if (applyingHistory || !historyKey) return;
+    const rules = editor.state.plugins.find(p => p.spec.isInputRules);
+    const applied = rules && transaction.getMeta(rules);
+    if (!applied || typeof applied.text !== 'string') return;
+    const typed = EditorState.create({ doc: transaction.before }).tr.insertText(applied.text, applied.from, applied.to).doc;
+    const value = emit === 'markdown'
+      ? editor.storage?.markdown?.serializer?.serialize?.(typed)
+      : getHTMLFromFragment(typed.content, editor.schema);
+    if (typeof value !== 'string') return;
+    recordText(historyKey, value, applied.from + applied.text.length);
+    breakTextStep(historyKey);
   }
 
   function handleHistoryKeys(view, event) {
@@ -1102,6 +1131,7 @@
         handleDrop: handleImageDrop,
       },
       onUpdate({ transaction }) {
+        recordTypedBeforeShortcut(transaction);
         // Noted, and nothing more, so the keystroke can return and the browser
         // can draw the character. The work is in sendUpdate above.
         noteChangedLines(transaction);

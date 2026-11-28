@@ -154,10 +154,6 @@ The fold-away arrow is its last stage.
 server; real key presses agree with the lab's typing on 24 sampled squares,
 all 16 "after a picture" ones included). The reds, by cause:
 
-- **Undo takes the whole result at once** -- 200 squares, every one that
-  applies. One undo should give back the typed characters ("# " as text),
-  a second remove them. The conversion is grouped with the typing in
-  utils/textHistory.js.
 - **The marker of the list or quote you are in takes you out of it** -- 9:
   `- ` in a bullet item (also nested, and a heading in a list), `1. ` in a
   numbered item, `[ ] `/`[x] ` in a checkbox item, `> ` in a quote. The
