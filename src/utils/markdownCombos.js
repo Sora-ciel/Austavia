@@ -63,6 +63,7 @@ export const PLACES = [
   { id: 'afterSeparator', label: 'after a divider', html: `<p>Before ${SEP}${CARET}</p>`, path: [], block: 'paragraph', lineStart: true },
   { id: 'nestedList', label: 'a list inside a list', html: `<ul><li><p>Outer</p><ul><li><p>${CARET}Inner</p></li></ul></li></ul>`, path: ['bulletList', 'listItem', 'bulletList', 'listItem'], block: 'paragraph', lineStart: true },
   { id: 'headingInList', label: 'a heading inside a list', html: `<ul><li><h2>${CARET}Title</h2></li></ul>`, path: ['bulletList', 'listItem'], block: 'heading', level: 2, lineStart: true },
+  { id: 'afterLineBreak', label: 'after a line break', html: `<p>Some writing<br>${CARET}</p>`, path: [], block: 'paragraph', lineStart: true },
   { id: 'afterBold', label: 'after bold writing', html: `<p><strong>Bold</strong> ${CARET}</p>`, path: [], block: 'paragraph', lineStart: false },
   { id: 'taskInBullet', label: 'a checkbox list inside a bullet item', html: `<ul><li><p>Outer</p><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>${CARET}Task</p></li></ul></li></ul>`, path: ['bulletList', 'listItem', 'taskList', 'taskItem'], block: 'paragraph', lineStart: true },
   { id: 'bulletInTask', label: 'a bullet list inside a checkbox item', html: `<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Outer</p><ul><li><p>${CARET}Item</p></li></ul></li></ul>`, path: ['taskList', 'taskItem', 'bulletList', 'listItem'], block: 'paragraph', lineStart: true },

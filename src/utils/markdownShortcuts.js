@@ -63,11 +63,17 @@ const BOUNDARY = '(?:^|\\s|%leaf%)';
  * image we should be able to put a title, I saw that this doesn't work" — and
  * it was every block shortcut, not only the title.
  *
+ * And a line break: the editor hands one to these rules as "\n", and the
+ * line after it looks like a line of its own. Reported 2026-11-27: "# anymore"
+ * typed after `<br><br>` in a long paragraph stayed text. `afterLineBreak`
+ * tells the editor to make the break a real new line first, so only that
+ * line becomes the heading, not the paragraph above it.
+ *
  * It is still an anchor. The alternation can only succeed at the beginning of
  * the string or immediately after a picture, so a dash in the middle of a word
  * is still a dash.
  */
-const BLOCK_START = '(?:^|%leaf%)';
+const BLOCK_START = '(?:^|%leaf%|\n)';
 
 /**
  * In order. The first that matches is the answer, so anything narrower has to
@@ -171,6 +177,7 @@ function found(rule, match, extra = {}) {
     index: match.index + leading,
     text: match[0].slice(leading),
     match,
+    afterLineBreak: match[0].startsWith('\n'),
     ...extra
   };
 }

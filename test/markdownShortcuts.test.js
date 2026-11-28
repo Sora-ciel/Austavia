@@ -275,3 +275,19 @@ test('the shortcuts TipTap\'s own rules gave still work: ~~~ for code, a long da
   assert.equal(shortcutFor('~~~ ')?.kind, 'codeBlock');
   assert.equal(shortcutFor('—-')?.kind, 'horizontalRule');
 });
+
+// Reported 2026-11-27 (Sora's log note, Single Note): "# anymore" typed on a
+// line that looked new stayed as text. The line came after a line break
+// inside one long paragraph -- `already.<br><br># anymore` -- and the editor
+// hands a break to the rules as "\n", which did not count as a line's start.
+test('a line after a line break is the start of a line: "# " there makes a heading', () => {
+  const found = shortcutFor('Alright, a lot better already.\n\n# ');
+  assert.equal(found?.kind, 'heading');
+  assert.equal(found.afterLineBreak, true, 'the editor turns the break into a new line first');
+  assert.equal(found.text, '# ');
+});
+
+test('a line marker at the true start of a line is not after a break', () => {
+  assert.equal(shortcutFor('# ')?.afterLineBreak, false);
+  assert.equal(shortcutFor('%leaf%# ')?.afterLineBreak, false);
+});

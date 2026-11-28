@@ -22,10 +22,10 @@ import { shortcutFor, markShortcutFor } from '../src/utils/markdownShortcuts.js'
 
 const doc = (...content) => ({ type: 'doc', content });
 
-test('every marker meets every place: 20 places by 17 markers', () => {
-  assert.equal(PLACES.length, 20);
+test('every marker meets every place: 21 places by 17 markers', () => {
+  assert.equal(PLACES.length, 21);
   assert.equal(MARKERS.length, 17);
-  assert.equal(squares().length, 340);
+  assert.equal(squares().length, 357);
 });
 
 test('every place says where the caret goes, once', () => {
@@ -135,4 +135,11 @@ test('in an arrow\'s title only marks apply; line markers and dividers stay as t
   assert.equal(expectedFor('arrowTitle', 'separator').outcome, 'refused');
   assert.equal(expectedFor('arrowTitle', 'h1').outcome, 'refused');
   assert.equal(expectedFor('arrowTitle', 'bold').outcome, 'applies');
+});
+
+test('a heading typed after a line break becomes its own line, under the writing', () => {
+  // Reported 2026-11-27 in Single Note: "# anymore" after <br><br> stayed text.
+  const e = expectedFor('afterLineBreak', 'h1');
+  assert.equal(e.outcome, 'applies');
+  assert.ok(containsShape(doc({ type: 'paragraph' }, { type: 'heading', attrs: { level: 1 } }), e.shape));
 });

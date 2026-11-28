@@ -905,8 +905,17 @@
             const $from = state.doc.resolve(range.from);
             const ancestors = [];
             for (let d = $from.depth; d > 0; d -= 1) ancestors.push($from.node(d).type.name);
+            // After a line break the marker starts a line of its own: the break
+            // becomes a real new line first, so only that line changes, not the
+            // paragraph above it (markdownShortcuts.js, afterLineBreak --
+            // reported 2026-11-27, "# anymore" after <br><br> stayed text).
+            const splitFirst = found.afterLineBreak && found.kind !== 'horizontalRule'
+              && $from.nodeBefore?.type.name === 'hardBreak';
             let lineHasObjects = false;
-            $from.parent.forEach(child => { if (!child.isText) lineHasObjects = true; });
+            $from.parent.forEach((child, offset) => {
+              if (splitFirst && offset < $from.parentOffset) return;
+              if (!child.isText) lineHasObjects = true;
+            });
             if (refusedIn(found.kind, ancestors, { lineHasObjects })) return null;
             // How it is carried out is decided in markdownShortcuts.js, where a
             // test can reach it (listSwitch, onlyRemovesMarker); this only does it.
@@ -915,12 +924,19 @@
             // nothing to lift and fails without a word -- and wrapped in the
             // new one, never toggled.
             const listMove = listSwitch(found.kind, ancestors);
-            const run = listMove
-              ? chain()
-                  .liftListItem(listMove.lift)
-                  .command(({ tr }) => { tr.delete(tr.mapping.map(range.from), tr.mapping.map(range.to)); return true; })
-              : chain().deleteRange(range);
-            const line = $from.parent;
+            const deleteMarker = ({ tr }) => { tr.delete(tr.mapping.map(range.from), tr.mapping.map(range.to)); return true; };
+            const run = chain();
+            if (splitFirst) {
+              run.command(({ tr }) => {
+                const at = tr.mapping.map(range.from) - 1;
+                tr.delete(at, at + 1);
+                tr.split(at);
+                return true;
+              });
+            }
+            if (listMove) run.liftListItem(listMove.lift);
+            run.command(deleteMarker);
+            const line = splitFirst ? { type: { name: 'paragraph' }, attrs: {} } : $from.parent;
             if (onlyRemovesMarker(found, { type: line.type.name, level: line.attrs.level })) {
               run.run();
               return;
