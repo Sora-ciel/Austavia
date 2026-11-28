@@ -71,7 +71,7 @@ Markers: `# ` `## ` `### `, `- `, `1. `, `[ ] `, `[x] `, `> `, ` ``` `,
 `---`, `**bold**`, `*italic*`, `~~strike~~`, `` `code` ``, and `\ ` / `. `
 (back to plain writing).
 
-About 15 places by 17 markers, 255 squares. A place or marker is added by
+16 places by 16 markers, 256 squares. A place or marker is added by
 adding a line to the table.
 
 ## The rules every square is checked against
