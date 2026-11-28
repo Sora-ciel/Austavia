@@ -141,6 +141,19 @@ Built and seen working in a browser; to confirm on the phone:
   was found above it. Judged by the click's path now (playerClicks.js);
   the timeline's room 5px each side (was 12, into the buttons). To confirm.
 
+## The line model, decided 2026-11-28
+
+Sora: the editor "seems to not have rules or hierarchy" -- a numbered title's
+number is the list's size, not the title's; `1. ` under a list continues at
+4. Both come from nesting like HTML. Decided: every line has a few settings
+that never change each other (kind, list, level, checked, start, arrow),
+with eight rules, in `src/utils/lineRules.js`. Stage A: stored as today's
+HTML, converted on open and save, so older versions are untouched; the
+reader for a later stored form ships now. Stage C (writing that form, with a
+minimum version and an "update to edit" notice) only when something wanted
+does not fit today's HTML. Design, Sora's answers and the builder check:
+`docs/superpowers/specs/2026-11-28-line-model-design.md`. Arial Staging first.
+
 ## The markdown lab, decided 2026-11-27
 
 Markdown in the editor fails in some combinations and pushes writing to the
