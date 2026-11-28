@@ -328,7 +328,9 @@
   function copiedAsMarkdown(slice) {
     try {
       const text = editor?.markdown?.serialize?.({ type: 'doc', content: slice.content.toJSON() || [] });
-      if (typeof text === 'string') return text;
+      // Without the blank lines the editor's own empty last line leaves at
+      // the end of a whole note copied.
+      if (typeof text === 'string') return text.replace(/\s+$/, '');
     } catch { /* below */ }
     return slice.content.textBetween(0, slice.content.size, '\n\n');
   }
