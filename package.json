@@ -22,7 +22,8 @@
     "build:staging": "vite build --mode staging",
     "postbuild": "node scripts/checkNoLab.mjs",
     "lab:markdown": "node scripts/markdownLab.mjs",
-    "lab:markdown:webkit": "python3 -I scripts/markdownLabWebkit.py"
+    "lab:markdown:webkit": "python3 -I scripts/markdownLabWebkit.py",
+    "lines:corpus": "node scripts/lineCorpus.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",

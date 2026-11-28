@@ -154,6 +154,11 @@ minimum version and an "update to edit" notice) only when something wanted
 does not fit today's HTML. Design, Sora's answers and the builder check:
 `docs/superpowers/specs/2026-11-28-line-model-design.md`. Arial Staging first.
 
+**Sora's export round-tripped, 2026-11-28** (`npm run lines:corpus --
+<export.json>`, counts only): 5 of 5 notes open as lines, 0 decline. Three
+structures decline by design, tested in test/noteLines.test.js: a heading
+inside a quote, a quote inside a quote, a list item that starts with a list.
+
 ## The markdown lab, decided 2026-11-27
 
 Markdown in the editor fails in some combinations and pushes writing to the

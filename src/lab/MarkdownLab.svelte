@@ -7,7 +7,7 @@
    */
   import { onMount } from 'svelte';
   import { PLACES, MARKERS, squares } from '../utils/markdownCombos.js';
-  import { runSquare, measureIndents } from './labRun.js';
+  import { runSquare, measureIndents, mountEditor } from './labRun.js';
   import { runLegacy } from './legacyRun.js';
 
   const RULES = {
@@ -67,6 +67,14 @@
       get results() { return Object.values(results); },
       /** Old notes, pastes and copies (legacyRun.js), for the runner. */
       legacy: fixtures => runLegacy(fixtures, stage),
+      /**
+       * A stored note as the real editor reads it (today's nested form), for
+       * scripts/lineCorpus.mjs, which round-trips it into lines.
+       */
+      async parse(content) {
+        const m = await mountEditor(stage, content);
+        try { return m.editor.getJSON(); } finally { m.destroy(); }
+      },
       /**
        * One square typed with real key presses by the headless runner: the
        * editor is set up and focused, `ready` is set, the runner types, then
