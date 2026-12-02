@@ -29,6 +29,7 @@
  */
 
 import { withUnknown } from './keepUnknown.js';
+import { isPhoneShape } from './controlsLayout.js';
 
 export const DAY_MINUTES = 24 * 60;
 export const SNAP = 5;
@@ -364,4 +365,14 @@ export function upcomingStarts(events, { from = new Date(), days = 14 } = {}) {
  */
 export function pressOnlyFocuses({ big = false, focused = false } = {}) {
   return !big && !focused;
+}
+
+/**
+ * Whether a time block opens as a page of its own rather than the small
+ * editor beside it: on a phone (asked 2026-12-02 -- "a new page where you
+ * can set the things", its name at the top, where the keyboard cannot cover
+ * it). A phone by its shape, as the controls decide it (controlsLayout.js).
+ */
+export function eventEditorAsPage(shape) {
+  return isPhoneShape(shape);
 }

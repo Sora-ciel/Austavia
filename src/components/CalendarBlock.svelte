@@ -25,12 +25,13 @@
   import { onMount, tick } from 'svelte';
   import BlockShell from './BlockShell.svelte';
   import ColorField from './ColorField.svelte';
+  import PhonePage from './PhonePage.svelte';
   import { portal } from '../utils/portal.js';
   import {
     DAY_MINUTES, dateKey, addDays, dayLabel, eventsOn, layoutDay, normalizeEvents,
     clickedSlot, draggedSlot, movedBy, resizedTo, withTypedTime, formatTime, formatLength,
     weekOf, shortDayLabel, weekLabel, onDay,
-    normalizeRepeat, describeRepeat, withDaySkipped, shiftedBy, pressOnlyFocuses
+    normalizeRepeat, describeRepeat, withDaySkipped, shiftedBy, pressOnlyFocuses, eventEditorAsPage
   } from '../utils/calendar.js';
   import { readHourHeight, writeHourHeight, zoomedHour, pinchedHour, readView, writeView } from '../utils/calendarView.js';
 
@@ -238,6 +239,7 @@
   let startText = '';
   let endText = '';
   let titleInput;
+  let editorAsPage = false;
   let calEl;
 
   $: editingEvent = editing ? events.find(e => e.id === editing) || null : null;
@@ -246,6 +248,11 @@
     const target = events.find(e => e.id === eventId);
     if (!target) return;
     editing = eventId;
+    editorAsPage = eventEditorAsPage({
+      width: window.innerWidth,
+      height: window.innerHeight,
+      coarse: Boolean(window.matchMedia?.('(pointer: coarse)').matches)
+    });
     editingDay = onDayKey || target.date;
     startText = formatTime(target.start);
     endText = formatTime(target.end);
@@ -261,7 +268,9 @@
       };
     }
     await tick();
-    titleInput?.focus();
+    // On a page, the keyboard comes up only for a block with no name yet:
+    // one opened to look at or change its hours is not covered by it.
+    if (!editorAsPage || !target.title) titleInput?.focus();
   }
 
   function closeEditor() {
@@ -336,7 +345,7 @@
   }
 
   function closeOutside(event) {
-    if (editing && !event.target.closest?.('.cal-editor, .cal-event, .cal-allday-chip, .color-popover, .cp-popover')) closeEditor();
+    if (editing && !event.target.closest?.('.cal-editor, .phone-page, .cal-event, .cal-allday-chip, .color-popover, .cp-popover')) closeEditor();
   }
 
   const LENGTHS = [15, 30, 45, 60, 90, 120];
@@ -516,17 +525,20 @@
   </div>
 </BlockShell>
 
-{#if editingEvent}
-  <!-- svelte-ignore a11y-no-static-element-interactions -->
-  <div class="cal-editor" use:portal style="left: {editorPos.x}px; top: {editorPos.y}px;" on:keydown={editorKey}>
-    <input
-      class="cal-title-input"
-      placeholder="What will you do?"
-      bind:this={titleInput}
-      value={editingEvent.title}
-      on:input={(e) => edit({ title: e.target.value }, { pushToHistory: false })}
-      on:change={(e) => edit({ title: e.target.value })}
-    />
+<!-- What a time block is set with, once: in the small editor beside it on a
+     computer, on a page of its own on a phone (asked 2026-12-02). -->
+{#snippet titleField()}
+  <input
+    class="cal-title-input"
+    placeholder="What will you do?"
+    bind:this={titleInput}
+    value={editingEvent.title}
+    on:input={(e) => edit({ title: e.target.value }, { pushToHistory: false })}
+    on:change={(e) => edit({ title: e.target.value })}
+  />
+{/snippet}
+
+{#snippet fields()}
     <label class="cal-check">
       <input type="checkbox" checked={editingEvent.allDay} on:change={(e) => edit(e.target.checked ? { allDay: true } : { allDay: false, start: 9 * 60, end: 10 * 60 })} />
       Whole day
@@ -601,6 +613,20 @@
       {/if}
       <button class="cal-done" on:click={closeEditor}>Done</button>
     </div>
+{/snippet}
+
+{#if editingEvent && editorAsPage}
+  <PhonePage label="Time block" on:close={closeEditor}>
+    <!-- svelte-ignore a11y-no-static-element-interactions -->
+    <div slot="title" class="cal-page-title" on:keydown={editorKey}>{@render titleField()}</div>
+    <!-- svelte-ignore a11y-no-static-element-interactions -->
+    <div class="cal-editor as-page" on:keydown={editorKey}>{@render fields()}</div>
+  </PhonePage>
+{:else if editingEvent}
+  <!-- svelte-ignore a11y-no-static-element-interactions -->
+  <div class="cal-editor" use:portal style="left: {editorPos.x}px; top: {editorPos.y}px;" on:keydown={editorKey}>
+    {@render titleField()}
+    {@render fields()}
   </div>
 {/if}
 
@@ -988,7 +1014,8 @@
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
   }
 
-  .cal-editor input:not([type='checkbox']) {
+  .cal-editor input:not([type='checkbox']),
+  .cal-page-title input {
     box-sizing: border-box;
     min-width: 0;
     padding: 6px 8px;
@@ -1001,6 +1028,41 @@
 
   .cal-title-input {
     font-weight: 600;
+  }
+
+  /* On a phone, the same fields on a page of their own (PhonePage): the
+     block's name in the page's top bar, the rest below it, in the page's
+     colours rather than a pop-up's, with room for a finger. */
+  .cal-page-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+  }
+
+  .cal-page-title .cal-title-input {
+    flex: 1 1 auto;
+    min-height: 44px;
+    font-size: 1.1em;
+  }
+
+  .cal-editor.as-page {
+    position: static;
+    width: auto;
+    padding: 0;
+    gap: 16px;
+    border: none;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: inherit;
+    --sb-track: var(--app-bg);
+  }
+
+  .cal-editor.as-page input:not([type='checkbox']):not([type='color']),
+  .cal-editor.as-page select,
+  .cal-editor.as-page .cal-lengths button,
+  .cal-editor.as-page .cal-editor-foot button {
+    min-height: 44px;
   }
 
   .cal-check {

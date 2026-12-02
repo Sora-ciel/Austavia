@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   snap, normalizeEvents, parseTime, formatTime, formatLength, addDays, eventsOn, layoutDay,
-  clickedSlot, draggedSlot, movedBy, resizedTo, withTypedTime
+  clickedSlot, draggedSlot, movedBy, resizedTo, withTypedTime, eventEditorAsPage
 } from '../src/utils/calendar.js';
 
 // Asked 2026-11-10: "put time blocks easily of what you will do at a certain
@@ -217,4 +217,14 @@ test('a typed start at or after the end is not taken, as a typed end before the 
 test('dragging a block still moves it whole, keeping its length', () => {
   const event = { id: 'e', date: '2026-12-02', start: 600, end: 660, title: 'Run' };
   assert.deepEqual(movedBy(event, -30), { ...event, start: 570, end: 630 });
+});
+
+// Asked 2026-12-02: on a phone, touching a time block should "open a page
+// from the block with animation ... and have the name of the block above so
+// that when the keyboard opens it doesn't block". A computer keeps the small
+// editor beside the block.
+test('on a phone a time block opens as a page; on a computer as the small editor', () => {
+  assert.equal(eventEditorAsPage({ width: 390, height: 844, coarse: true }), true);
+  assert.equal(eventEditorAsPage({ width: 844, height: 390, coarse: true }), true);
+  assert.equal(eventEditorAsPage({ width: 1440, height: 900, coarse: false }), false);
 });
