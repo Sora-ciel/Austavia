@@ -197,3 +197,24 @@ describe('two fingers widen the hours on a phone', async () => {
     assert.equal(pinchedHour(60, 100, 1), MIN_HOUR);
   });
 });
+
+// Asked 2026-12-02: "if i change the start hour. it should keep the same end
+// hour instead of changing the end time too". Typing a start is not moving
+// the block -- dragging it is (movedBy keeps its length). A typed start
+// leaves the end where it was.
+test('typing a new start hour keeps the same end hour', () => {
+  const event = { id: 'e', date: '2026-12-02', start: 600, end: 660, title: 'Run' };
+  assert.deepEqual(withTypedTime(event, 'start', '9:30'), { ...event, start: 570, end: 660 });
+  assert.deepEqual(withTypedTime(event, 'start', '10:45'), { ...event, start: 645, end: 660 });
+});
+
+test('a typed start at or after the end is not taken, as a typed end before the start is not', () => {
+  const event = { id: 'e', date: '2026-12-02', start: 600, end: 660, title: 'Run' };
+  assert.equal(withTypedTime(event, 'start', '11:00'), null);
+  assert.equal(withTypedTime(event, 'start', '12:00'), null);
+});
+
+test('dragging a block still moves it whole, keeping its length', () => {
+  const event = { id: 'e', date: '2026-12-02', start: 600, end: 660, title: 'Run' };
+  assert.deepEqual(movedBy(event, -30), { ...event, start: 570, end: 630 });
+});

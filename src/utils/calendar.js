@@ -281,14 +281,18 @@ export function resizedTo(event, edge, minutes) {
   return { ...event, end: Math.max(at, event.start + MIN_LENGTH) };
 }
 
-/** An event with a typed time put in, or null when the time cannot be read. Typed times are not snapped. */
+/**
+ * An event with a typed time put in, or null when the time cannot be read or
+ * would end it before it starts. Typed times are not snapped. Each edge moves
+ * alone: a typed start keeps the end where it was (asked 2026-12-02, "it
+ * should keep the same end hour"); moving the whole block is dragging it.
+ */
 export function withTypedTime(event, edge, text) {
   const at = parseTime(text);
   if (at === null) return null;
   if (edge === 'start') {
-    const length = event.end - event.start;
-    const start = Math.min(at, DAY_MINUTES - MIN_LENGTH);
-    return { ...event, start, end: Math.min(DAY_MINUTES, Math.max(start + MIN_LENGTH, start + length)) };
+    if (at >= event.end) return null;
+    return { ...event, start: at };
   }
   if (at <= event.start) return null;
   return { ...event, end: at };
