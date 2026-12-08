@@ -1,6 +1,7 @@
 mod bench;
 mod audio_server;
 mod external_links;
+mod file_drops;
 mod local_http;
 mod popup_input;
 mod sign_in_window;
@@ -23,6 +24,13 @@ mod temp_blobs;
 // the canvas are moved with pointer events and never used drag-and-drop, so
 // until there were pictures inside writing there was nothing in the app that
 // needed the gesture at all.
+//
+// Linux is the exception, and why the window is made here rather than from
+// the config (`"create": false` there): WebKitGTK gives the page file drops
+// with an empty file list (WebKit bug 323277), so there the window takes
+// them and hands the paths over (src/file_drops.rs, 2026-12-08). On Linux
+// that interception only touches drags that carry files; on Windows it would
+// take every drag, as above, so Windows keeps it off.
 
 /// Keep the page running when the window is not on screen.
 ///
@@ -143,12 +151,23 @@ pub fn run() {
       sign_in_window::open_sign_in_window,
       audio_server::serve_audio,
       external_links::open_in_browser,
+      file_drops::read_dropped_file,
       popup_input::set_popup_input_area,
       bench::bench_requested,
       bench::bench_memory,
       bench::bench_report
     ])
     .setup(|app| {
+      // The main window, from its config, with file drops taken by the
+      // window on Linux only (the note at the top of this file).
+      use tauri::Manager;
+      let dropped: &'static file_drops::Dropped = Box::leak(Box::default());
+      app.manage(dropped);
+      if let Some(mut config) = app.config().app.windows.iter().find(|w| w.label == "main").cloned() {
+        config.drag_drop_enabled = cfg!(target_os = "linux");
+        let window = tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?.build()?;
+        file_drops::watch(&window, dropped);
+      }
       if cfg!(debug_assertions) {
         app.handle().plugin(
           tauri_plugin_log::Builder::default()

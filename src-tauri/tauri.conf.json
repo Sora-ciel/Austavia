@@ -13,6 +13,7 @@
     "windows": [
       {
         "title": "Austavia",
+        "create": false,
         "dragDropEnabled": false,
         "maximized": true,
         "width": 800,

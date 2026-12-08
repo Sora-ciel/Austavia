@@ -5,6 +5,7 @@
   import { foldersWithNests } from './utils/nestedExport.js';
   import { folderCard, pageCover } from './utils/folderDirectory.js';
   import { splitDrop } from './utils/dropKinds.js';
+  import { droppedFileName, typeForDroppedFile, dropPoint } from './utils/fileDrops.js';
   import { readLayout, writeLayout, offeredModes, stripLayout, stripPick, gestureStart, inBarBand, isPhoneShape } from './utils/controlsLayout.js';
   import ModeIcon from './components/ModeIcon.svelte';
   import ControlsLayoutPage from './advanced-param/ControlsLayoutPage.svelte';
@@ -5114,7 +5115,16 @@
 
   async function handleModeDrop(event) {
     event.preventDefault();
-    const files = Array.from(event.dataTransfer?.files || []);
+    await placeDroppedFiles(Array.from(event.dataTransfer?.files || []), event);
+  }
+
+  /**
+   * Dropped files put where they belong: music to the library, pictures and
+   * videos into the writing they landed on, or as blocks. `at` is where they
+   * landed -- the drop event, or the same three things for files the Linux
+   * app hands over by path (takeFilesDroppedByPath, below).
+   */
+  async function placeDroppedFiles(files, at) {
     const { music, media: mediaFiles } = splitDrop(files);
     if (music.length) {
       if (mode !== 'playlist') setMode('playlist');
@@ -5135,10 +5145,10 @@
     // runs: a listener on this element cannot be skipped by anything inside it,
     // and the editor's version stops propagation when it takes a drop, so the
     // two never both fire.
-    const writing = event.target?.closest?.('.ProseMirror');
+    const writing = at.target?.closest?.('.ProseMirror');
     if (writing?.editor) {
-      const at = writing.editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
-      let insertAt = at?.pos ?? null;
+      const spot = writing.editor.view.posAtCoords({ left: at.clientX, top: at.clientY });
+      let insertAt = spot?.pos ?? null;
       for (const file of mediaFiles.filter(f => f.type?.startsWith('image/'))) {
         try {
           const src = await readAsDataUrl(file);
@@ -5160,6 +5170,46 @@
       } catch (error) {
         console.error('Failed to import dropped media:', error);
       }
+    }
+  }
+
+  /**
+   * Files slid in from the file manager on the Linux app, where WebKitGTK
+   * gives the page's drop no files (WebKit bug 323277; reported 2026-12-08,
+   * "not being able to slide pictures into the folders"). The window takes
+   * the drop and says which paths landed where (src-tauri/src/file_drops.rs);
+   * they are read, made files, and placed as any drop is. Nothing sends this
+   * on Windows or in a browser, where the page's own drop has the files.
+   */
+  async function takeFilesDroppedByPath({ paths = [], x = 0, y = 0 } = {}) {
+    if (workspaceHeld || !paths.length) return;
+    const { invoke } = await import('@tauri-apps/api/core');
+    const files = [];
+    for (const path of paths) {
+      const name = droppedFileName(path);
+      const type = typeForDroppedFile(name);
+      // Only what a drop could place: a folder, or a document, is not read.
+      if (!type) continue;
+      try {
+        const bytes = await invoke('read_dropped_file', { path });
+        files.push(new File([bytes], name, { type }));
+      } catch (error) {
+        console.error('Could not read a dropped file:', error);
+      }
+    }
+    const point = dropPoint({ x, y }, window.devicePixelRatio);
+    const target = document.elementFromPoint(point.x, point.y);
+    await placeDroppedFiles(files, { target, clientX: point.x, clientY: point.y });
+  }
+
+  // Only the desktop app sends it, and only on Linux (src-tauri/src/file_drops.rs).
+  async function listenForFilesDroppedByPath() {
+    if (typeof window === 'undefined' || !(window.__TAURI_INTERNALS__ || window.__TAURI__)) return;
+    try {
+      const { listen } = await import('@tauri-apps/api/event');
+      await listen('files-dropped', (event) => takeFilesDroppedByPath(event.payload));
+    } catch (error) {
+      console.error('Could not listen for dropped files:', error);
     }
   }
 
@@ -7708,6 +7758,7 @@ ${failures.length} could not be uploaded: ${failures.map(f => f.fileName).join('
     setInterval(cleanUpUnusedPictures, 12 * 60 * 60 * 1000);
     installSyncTestHook();
     benchmarkIfAsked();
+    listenForFilesDroppedByPath();
     startCalendarReminders();
     Pc = window.innerWidth > MOBILE_BREAKPOINT;
     // Not awaited. It is a note to a future reader and must never sit between

@@ -9,6 +9,7 @@
     "windows": [
       {
         "title": "Arial Staging",
+        "create": false,
         "dragDropEnabled": false,
         "maximized": true,
         "width": 800,
