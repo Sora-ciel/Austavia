@@ -5,7 +5,7 @@
   import { foldersWithNests } from './utils/nestedExport.js';
   import { folderCard, pageCover } from './utils/folderDirectory.js';
   import { splitDrop } from './utils/dropKinds.js';
-  import { droppedFileName, typeForDroppedFile, dropPoint } from './utils/fileDrops.js';
+  import { droppedFileName, typeForDroppedFile, dropPoint, dropEffectFor } from './utils/fileDrops.js';
   import { readLayout, writeLayout, offeredModes, stripLayout, stripPick, gestureStart, inBarBand, isPhoneShape } from './utils/controlsLayout.js';
   import ModeIcon from './components/ModeIcon.svelte';
   import ControlsLayoutPage from './advanced-param/ControlsLayoutPage.svelte';
@@ -5202,6 +5202,12 @@
     await placeDroppedFiles(files, { target, clientX: point.x, clientY: point.y });
   }
 
+  // Whether the drag going on began in the page (a picture moved inside a
+  // note), rather than coming in from another app.
+  let dragStartedHere = false;
+  const noteDragStarted = () => { dragStartedHere = true; };
+  const noteDragEnded = () => { dragStartedHere = false; };
+
   // Only the desktop app sends it, and only on Linux (src-tauri/src/file_drops.rs).
   async function listenForFilesDroppedByPath() {
     if (typeof window === 'undefined' || !(window.__TAURI_INTERNALS__ || window.__TAURI__)) return;
@@ -5225,12 +5231,13 @@
     // the pointer gets round to allowing it.
     //
     // Something dragged in from outside is a copy; something dragged from
-    // inside the page is being moved.
+    // inside the page is being moved -- known by the page having started it
+    // (dragStartedHere), not by the drag's types (utils/fileDrops.js,
+    // dropEffectFor: on Linux a file manager's drag never says "Files").
     const transfer = event.dataTransfer;
     if (!transfer) return;
-    const fromOutside = Array.from(transfer.types || []).includes('Files');
     try {
-      transfer.dropEffect = fromOutside ? 'copy' : 'move';
+      transfer.dropEffect = dropEffectFor({ startedHere: dragStartedHere });
     } catch {
       // Some browsers refuse this outside a real drag; the drop still works.
     }
@@ -7770,6 +7777,9 @@ ${failures.length} could not be uploaded: ${failures.map(f => f.fileName).join('
     window.addEventListener("keydown", handleUndoRedoShortcut, true);
     window.addEventListener("keydown", handleFullscreenShortcut);
     window.addEventListener("paste", handlePaste);
+    window.addEventListener("dragstart", noteDragStarted, true);
+    window.addEventListener("dragend", noteDragEnded, true);
+    window.addEventListener("drop", noteDragEnded, true);
     // Backgrounding the app is the moment most likely to be followed by the
     // process being killed, so the position is written out there too.
     document.addEventListener("visibilitychange", handleVisibilityForMusic);
@@ -8029,6 +8039,9 @@ ${failures.length} could not be uploaded: ${failures.map(f => f.fileName).join('
     window.removeEventListener("keydown", handleUndoRedoShortcut, true);
     window.removeEventListener("keydown", handleFullscreenShortcut);
     window.removeEventListener("paste", handlePaste);
+    window.removeEventListener("dragstart", noteDragStarted, true);
+    window.removeEventListener("dragend", noteDragEnded, true);
+    window.removeEventListener("drop", noteDragEnded, true);
     document.removeEventListener("visibilitychange", handleVisibilityForMusic);
     window.removeEventListener("pagehide", rememberPlaybackPosition);
     controlsResizeObserver?.disconnect();

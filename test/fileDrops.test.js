@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { droppedFileName, typeForDroppedFile, dropPoint } from '../src/utils/fileDrops.js';
+import { droppedFileName, typeForDroppedFile, dropPoint, dropEffectFor } from '../src/utils/fileDrops.js';
 import { splitDrop } from '../src/utils/dropKinds.js';
 
 // Reported 2026-12-08: pictures could not be slid from the file manager into
@@ -37,4 +37,19 @@ test('pictures slid in from the file manager go where a browser drop sends them'
 test('where it landed is read in the page\'s own pixels', () => {
   assert.deepEqual(dropPoint({ x: 300, y: 150 }, 1.5), { x: 200, y: 100 });
   assert.deepEqual(dropPoint({ x: 300, y: 150 }, 0), { x: 300, y: 150 });
+});
+
+// Seen 2026-12-09 on b10: still the no-entry cursor over the Canvas. The page
+// asked for a *move* because the drag's types had no "Files" -- WebKitGTK
+// reports a file manager's drag as text/uri-list and text/html -- and a file
+// manager's drag offers only a copy, so nothing could be dropped at all
+// (reproduced with a real GTK drag on WebKitGTK 2.52.6). A drag is a move
+// only when it started in the page; anything else came from outside.
+test('a file dragged in from the file manager is a copy, whatever its types say', () => {
+  assert.equal(dropEffectFor({ startedHere: false, types: ['text/uri-list', 'text/html'] }), 'copy');
+  assert.equal(dropEffectFor({ startedHere: false, types: ['Files'] }), 'copy');
+});
+
+test('something dragged inside the app is moved', () => {
+  assert.equal(dropEffectFor({ startedHere: true, types: ['text/html', 'text/uri-list'] }), 'move');
 });

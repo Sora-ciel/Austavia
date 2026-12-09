@@ -57,3 +57,15 @@ export function dropPoint(position, scale) {
   const s = scale > 0 ? scale : 1;
   return { x: position.x / s, y: position.y / s };
 }
+
+/**
+ * What a drag over the page is: a move when it started in the page, a copy
+ * when it came from outside. Not read from the drag's types: WebKitGTK
+ * reports a file manager's drag as text/uri-list and text/html, never
+ * "Files", so it was taken for a move -- which a file manager does not
+ * offer, so nothing could be dropped at all (seen 2026-12-09 on staging b10,
+ * the no-entry cursor over the Canvas).
+ */
+export function dropEffectFor({ startedHere = false } = {}) {
+  return startedHere ? 'move' : 'copy';
+}
