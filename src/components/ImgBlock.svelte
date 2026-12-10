@@ -7,12 +7,14 @@
    * the picture: choosing it, fitting the block to it, and keeping its shape
    * while the block is resized (BlockShell's `aspect`).
    */
-  import { getContext, createEventDispatcher } from 'svelte';
+  import { getContext, createEventDispatcher, onDestroy } from 'svelte';
   import BlockShell from './BlockShell.svelte';
   import { normalizeCrop, croppedAspect } from '../utils/crop.js';
   import { isDoubleTap } from '../utils/doubleTap.js';
   import { readAsDataUrl } from '../utils/dataUrl.js';
   import { keptPicture, pictureUrl, pictureUrls, resolvePicture } from '../utils/pictureStore.js';
+  import { copyWidthFor, copyStillServes } from '../utils/displayCopy.js';
+  import { acquireCopy } from '../utils/displayCopies.js';
 
   const appDialogs = getContext('appDialogs');
   const dispatch = createEventDispatcher();
@@ -151,6 +153,9 @@
   let natural = { w: 0, h: 0 };
   function noteNaturalSize(event) {
     const el = event.currentTarget;
+    // A display copy is smaller than the picture; the picture's own size is
+    // what the crop and the page's shape are measured in.
+    if (copy.url && el.getAttribute('src') === copy.url) return;
     const w = el.naturalWidth || el.videoWidth;
     const h = el.naturalHeight || el.videoHeight;
     if (w > 0 && h > 0) {
@@ -162,6 +167,80 @@
   // Cropped, a picture is drawn as the part of it kept, fitted to the box the
   // way the whole one is -- an SVG viewBox does exactly that, on every engine.
   $: showCrop = Boolean(crop && natural.w && mediaSrc && !mediaSrc.startsWith('data:video'));
+
+  // Shown from a copy about the size it is drawn (utils/displayCopy.js: with
+  // many pictures the Linux app flashed them out while scrolling, 2026-12-10).
+  // The copy follows the zoom, the original is shown when nothing smaller
+  // will do, and what is stored and opened full screen is always the
+  // original. The old copy stays until the new one is ready, so a swap never
+  // shows a gap. A cropped picture is drawn from the original.
+  let imgEl;
+  let drawnWidth = 0;
+  let copy = { src: '', width: 0, url: '', release: null };
+  let pending = null;
+  let resizeWatch = null;
+  $: if (imgEl && typeof ResizeObserver !== 'undefined' && !resizeWatch) {
+    resizeWatch = new ResizeObserver(entries => {
+      const width = entries[entries.length - 1]?.contentRect?.width || 0;
+      if (Math.abs(width - drawnWidth) >= 1) drawnWidth = width;
+    });
+    resizeWatch.observe(imgEl);
+  }
+  $: copyable = Boolean(mediaSrc && !mediaSrc.startsWith('data:video') && !showCrop);
+  $: wantWidth = copyable
+    ? copyWidthFor({
+        naturalWidth: natural.w,
+        drawnWidth,
+        scale: placement === 'canvas' ? canvasScale : 1,
+        pixelRatio: typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1
+      })
+    : 0;
+  $: chooseCopy(mediaSrc, wantWidth);
+
+  function dropCopy() {
+    copy.release?.();
+    copy = { src: '', width: 0, url: '', release: null };
+  }
+
+  function chooseCopy(source, want) {
+    if (copy.src && copy.src !== source) dropCopy();
+    const have = copy.src === source ? copy.width : 0;
+    if (copyStillServes(have, want)) {
+      if (pending) { pending.release(); pending = null; }
+      return;
+    }
+    if (want === 0) {
+      if (pending) { pending.release(); pending = null; }
+      dropCopy();
+      return;
+    }
+    if (pending && pending.src === source && pending.width === want) return;
+    pending?.release();
+    const handle = { ...acquireCopy(source, want), src: source, width: want };
+    pending = handle;
+    handle.ready.then(url => {
+      if (pending !== handle) return handle.release();
+      pending = null;
+      if (!url) {
+        // Cannot be copied: shown as it is, and not asked again at this size.
+        handle.release();
+        copy.release?.();
+        copy = { src: source, width: want, url: '', release: null };
+        return;
+      }
+      copy.release?.();
+      copy = { src: source, width: want, url, release: handle.release };
+    });
+  }
+
+  $: shownSrc = copy.url && copy.src === mediaSrc ? copy.url : mediaSrc;
+
+  onDestroy(() => {
+    resizeWatch?.disconnect();
+    pending?.release();
+    pending = null;
+    copy.release?.();
+  });
 
   // A click selects the block; a double-click, or a double tap, opens the
   // picture in the viewer -- as in Simple Note, asked 2026-11-11 for every
@@ -240,7 +319,8 @@
         <!-- svelte-ignore a11y-click-events-have-key-events -->
         <!-- svelte-ignore a11y-no-static-element-interactions -->
         <img
-          src={mediaSrc}
+          bind:this={imgEl}
+          src={shownSrc}
           alt=""
           class:clickable={true}
           class:hidden-under-crop={showCrop}

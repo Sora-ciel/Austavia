@@ -968,6 +968,7 @@ list below with what was observed.
 
 | Shipped | What to look for |
 | --- | --- |
+| staging b19 | **Pictures that do not flash out while scrolling** (2026-12-10). The Linux app, a Canvas with as many pictures as made them flash before: scroll -- they stay. Zoom in on a picture: after a moment it is as sharp as before (the copy grows with the zoom, up to the original). Double-click opens the picture full size, sharp. A cropped picture looks as before. |
 | staging b18 | **Storage warning once, size bar stays** (2026-12-10). On an account nearly full: the warning shows once; Dismiss, quit and reopen: it stays away. Free some space, fill it again: it comes back. Drop several pictures, then open and close panels in the controls while the size bar is up: the bar stays; pressing the Canvas still puts it away. |
 | staging b17 | **Gallery rows** (2026-12-09; b16: "it should still put the other line after the one before ... try for different heights on blocks to try and get the most in the view"). Drop pictures of mixed shapes on an empty Canvas: each row fills the width, rows have their own heights, and the next row always starts right under the one before, past the bottom if it must. The slider sets the height rows aim for. A wide picture may now be short as long as it is big enough overall. |
 | staging b16 | **Smooth zoom and the picture size slider** (2026-12-09). Ctrl + wheel on the Canvas glides to the new zoom and keeps the point under the pointer still (it jumped). Drop or paste pictures on the Canvas: a bar shows at the bottom; sliding it re-places them live, from small (many in view) to as tall as the screen (one per row, the rest below). Done, Escape or pressing elsewhere closes it and scrolls to what landed past the view; the next drop starts from that size; one Undo still takes the whole drop back. |
@@ -1560,13 +1561,16 @@ speculatively — wait for a report that says so.
 
 - **Pictures flash out while scrolling a Canvas full of them** (reported
   2026-12-09 on staging b17, Linux app only; the browser is smooth). The
-  machine is Intel + NVIDIA on KDE, the app through XWayland. Two suspects,
-  told apart by Sora launching `arial-staging` with
-  `WEBKIT_DISABLE_DMABUF_RENDERER=1`, then `WEBKIT_DISABLE_COMPOSITING_MODE=1`,
-  then `AUSTAVIA_WAYLAND=1`: if one stops it, it is WebKitGTK's drawing and
-  the app sets that itself on Linux; if none does, it is decoding full-size
-  pictures again as they come back into view, and the fix is showing each
-  picture at the size it is drawn.
+  machine is Intel + NVIDIA on KDE, the app through XWayland. Ruled out on
+  2026-12-10, each launched by Sora: `WEBKIT_DISABLE_DMABUF_RENDERER=1`,
+  `WEBKIT_DISABLE_COMPOSITING_MODE=1`, `AUSTAVIA_WAYLAND=1` and
+  `WEBKIT_SKIA_ENABLE_CPU_RENDERING=1` all still flash. What does change it:
+  one picture more or fewer turns it on or off -- a memory budget for decoded
+  pictures. Fix built in staging b19: pictures are shown from copies the size
+  they are drawn (utils/displayCopy.js decides, utils/displayCopies.js makes
+  them, ImgBlock shows them; following the zoom). If b19 still flashes, the
+  next suspect is the copies being made all at once after opening a folder
+  -- measure how many pictures it takes before and after.
 
 - **Scrolling a Canvas text block is not smooth** (reported 2026-11-27,
   the guide block in the newcomer folder; parked by Sora the same day).
