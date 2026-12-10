@@ -173,7 +173,7 @@
   import { steadyWallpaperHeight, isTyping, keyboardIsUp } from './utils/wallpaperViewport.js';
   import { screenshotFileName, canCopyImage, deliveryMessage, captureScale, screenScale, listScale, listCaptureHeight, withinTime, CAPTURE_DEADLINES, SCREENSHOT_EVENT } from './utils/screenshotDelivery.js';
   import { playerClickAction } from './utils/playerClicks.js';
-  import { pasteKind, plainTextAsHtml, pasteIsForWriting } from './utils/pasteIntent.js';
+  import { pasteKind, plainTextAsHtml, pasteIsForWriting, isMiddleClickPaste } from './utils/pasteIntent.js';
   import { sanitizeRichText } from './utils/sanitizeRichText.js';
   import { wallpaperPaint, wallpaperRect, isWallpaperLayer, wallpaperSettingsFor, WALLPAPER_LAYER_CLASSES, freshCopyUrl } from './utils/screenshotWallpaper.js';
   import { JOURNAL_KEY, journalEntry, appendLaunch } from './utils/storageJournal.js';
@@ -5249,12 +5249,23 @@
     }
   }
 
+  // When the middle button was last let go: the paste Linux makes from it
+  // follows at once.
+  let middleReleasedAt = null;
+  const noteMiddleRelease = event => { if (event.button === 1) middleReleasedAt = Date.now(); };
+
   async function handlePaste(event) {
     // Already placed by an editor -- this listens on the window, after it.
     if (event.defaultPrevented) return;
     // Into writing, the editor places it at the caret: not new blocks
     // (pasteIsForWriting, utils/pasteIntent.js).
     if (pasteIsForWriting(event.target, typeof document === 'undefined' ? null : document.activeElement)) return;
+    // Linux pastes the last selected text on a middle-click; outside writing
+    // that is not a block (utils/pasteIntent.js).
+    if (isMiddleClickPaste({ middleReleasedAt, now: Date.now() })) {
+      event.preventDefault();
+      return;
+    }
 
     // Read now, while the event is live -- a clipboard is emptied once the
     // handler returns.
@@ -7782,6 +7793,7 @@ ${failures.length} could not be uploaded: ${failures.map(f => f.fileName).join('
     window.addEventListener("keydown", handleUndoRedoShortcut, true);
     window.addEventListener("keydown", handleFullscreenShortcut);
     window.addEventListener("paste", handlePaste);
+    window.addEventListener("mouseup", noteMiddleRelease, true);
     window.addEventListener("dragstart", noteDragStarted, true);
     window.addEventListener("dragend", noteDragEnded, true);
     window.addEventListener("drop", noteDragEnded, true);
@@ -8044,6 +8056,7 @@ ${failures.length} could not be uploaded: ${failures.map(f => f.fileName).join('
     window.removeEventListener("keydown", handleUndoRedoShortcut, true);
     window.removeEventListener("keydown", handleFullscreenShortcut);
     window.removeEventListener("paste", handlePaste);
+    window.removeEventListener("mouseup", noteMiddleRelease, true);
     window.removeEventListener("dragstart", noteDragStarted, true);
     window.removeEventListener("dragend", noteDragEnded, true);
     window.removeEventListener("drop", noteDragEnded, true);

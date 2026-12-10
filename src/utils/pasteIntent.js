@@ -114,3 +114,16 @@ export function pasteIsForWriting(target, active = null) {
   ));
   return writable(element) || writable(active);
 }
+
+/**
+ * Whether a paste is the one Linux makes from a middle-click -- the last
+ * selected text, pasted where the pointer is -- rather than one somebody asked
+ * for. Outside writing it is not turned into a block (Sora, 2026-12-09: "ctrl
+ * and mousewheel click on the linux version adds a block of text from the
+ * last paste i would want it not to do that"; Ctrl + middle-click is the
+ * Canvas's way home). The paste comes just after the button is let go.
+ */
+export const MIDDLE_CLICK_PASTE_MS = 600;
+export function isMiddleClickPaste({ middleReleasedAt = null, now } = {}) {
+  return middleReleasedAt != null && now - middleReleasedAt >= 0 && now - middleReleasedAt <= MIDDLE_CLICK_PASTE_MS;
+}

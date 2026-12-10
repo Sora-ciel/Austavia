@@ -74,3 +74,19 @@ describe('pasting onto the canvas', () => {
     assert.equal(pasteIsForWriting(board, board), false, 'on the board: the canvas makes the block');
   });
 });
+
+// Asked by Sora, 2026-12-09, on the Linux app: "ctrl and mousewheel click on
+// the linux version adds a block of text from the last paste i would want it
+// not to do that". Ctrl + middle-click is the Canvas's way home; on Linux a
+// middle-click also pastes the last selected text, which became a block.
+import { isMiddleClickPaste } from '../src/utils/pasteIntent.js';
+import { test } from 'node:test';
+
+test('a middle-click does not make a block from the last selected text', () => {
+  assert.equal(isMiddleClickPaste({ middleReleasedAt: 1000, now: 1050 }), true);
+});
+
+test('a paste long after a middle-click is a paste like any other', () => {
+  assert.equal(isMiddleClickPaste({ middleReleasedAt: 1000, now: 5000 }), false);
+  assert.equal(isMiddleClickPaste({ middleReleasedAt: null, now: 5000 }), false);
+});
