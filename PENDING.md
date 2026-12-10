@@ -1557,6 +1557,16 @@ speculatively — wait for a report that says so.
 
 ## 3b. The Linux app, owed
 
+- **Pictures flash out while scrolling a Canvas full of them** (reported
+  2026-12-09 on staging b17, Linux app only; the browser is smooth). The
+  machine is Intel + NVIDIA on KDE, the app through XWayland. Two suspects,
+  told apart by Sora launching `arial-staging` with
+  `WEBKIT_DISABLE_DMABUF_RENDERER=1`, then `WEBKIT_DISABLE_COMPOSITING_MODE=1`,
+  then `AUSTAVIA_WAYLAND=1`: if one stops it, it is WebKitGTK's drawing and
+  the app sets that itself on Linux; if none does, it is decoding full-size
+  pictures again as they come back into view, and the fix is showing each
+  picture at the size it is drawn.
+
 - **Scrolling a Canvas text block is not smooth** (reported 2026-11-27,
   the guide block in the newcomer folder; parked by Sora the same day).
   Measured: in a bare WebKitGTK 2.52 window, the newcomer folder's guide
