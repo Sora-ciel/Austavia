@@ -152,7 +152,7 @@
   // utils/syncErrors.js.
   import { explainSyncFailure, TOO_OLD_MESSAGE } from './utils/syncErrors.js';
   import { describeStorageUsage } from './utils/storageUsage.js';
-  import { storageAnnouncement } from './utils/storageAlerts.js';
+  import { storageNotice } from './utils/storageAlerts.js';
   import { pressEndsSizing } from './utils/sizingPress.js';
   import { attachmentVerdict, inlinePictureVerdict, freeSpaceBeforeSaving } from './utils/uploadAllowance.js';
   import { estimatedUsage, driftReport, describeDrift } from './utils/storageEstimate.js';
@@ -3228,21 +3228,55 @@
   // the launch sync did, and cancelled it (2026-11-11). Cleared once the
   // upload pass has been through them.
   let owedSinceLaunch = new Set();
-  // The worst storage state this account has been told about since it was last
-  // comfortable. Kept so a record that is rewritten on every upload does not
-  // put the same banner back every few seconds -- see utils/storageAlerts.js.
-  let announcedStorageState = '';
+  // The storage warning (utils/storageAlerts.js): shown once per run of the
+  // app, and not again once somebody presses Dismiss on it -- on this device,
+  // per account -- until the state changes. Asked 2026-12-10: "only once and
+  // i think have it device saved that you clicked dismiss".
+  const STORAGE_DISMISSED_KEY = 'austavia.storageNoticeDismissed.';
+  let storageNoticeShown = '';
+  let storageNoticeMessage = '';
+  let storageNoticeState = '';
+  let storageDismissed = '';
+  let storageDismissedFor = null;
+  function readStorageDismissed(uid) {
+    try { return localStorage.getItem(STORAGE_DISMISSED_KEY + uid) || ''; } catch { return ''; }
+  }
+  function writeStorageDismissed(uid, value) {
+    try {
+      if (value) localStorage.setItem(STORAGE_DISMISSED_KEY + uid, value);
+      else localStorage.removeItem(STORAGE_DISMISSED_KEY + uid);
+    } catch { /* a private window: it is asked again next time, no worse */ }
+  }
+  $: if (authUser?.uid && authUser.uid !== storageDismissedFor) {
+    storageDismissedFor = authUser.uid;
+    storageDismissed = readStorageDismissed(authUser.uid);
+  }
 
   // Said when it changes, not when an upload is refused. The failure path in
   // syncErrors.js is the same sentence arriving too late to act on: by then a
   // picture has already not saved.
-  $: if (shownStorageUsage) {
-    const verdict = storageAnnouncement({
-      state: describeStorageUsage(shownStorageUsage).state,
-      announced: announcedStorageState
-    });
-    announcedStorageState = verdict.announced;
-    if (verdict.announce) syncFailureNotice = verdict.message;
+  $: if (shownStorageUsage && storageDismissedFor) {
+    const state = describeStorageUsage(shownStorageUsage).state;
+    const verdict = storageNotice({ state, dismissed: storageDismissed, shown: storageNoticeShown });
+    if (verdict.dismissed !== storageDismissed) {
+      storageDismissed = verdict.dismissed;
+      writeStorageDismissed(storageDismissedFor, storageDismissed);
+    }
+    storageNoticeMessage = verdict.message;
+    storageNoticeState = state;
+    if (!verdict.message) storageNoticeShown = '';
+    if (verdict.show) {
+      storageNoticeShown = state;
+      syncFailureNotice = verdict.message;
+    }
+  }
+
+  function dismissSyncNotice() {
+    if (storageNoticeMessage && syncFailureNotice === storageNoticeMessage && storageDismissedFor) {
+      storageDismissed = storageNoticeState;
+      writeStorageDismissed(storageDismissedFor, storageDismissed);
+    }
+    syncFailureNotice = '';
   }
   let cloudSyncMemoryByFile = loadCloudSyncMemory();
   let autoSyncEnabled = loadAutoSyncEnabled();
@@ -7955,7 +7989,8 @@ ${failures.length} could not be uploaded: ${failures.map(f => f.fileName).join('
         stopPlanListener = null;
         accountPlan = undefined;
         pendingStorageBytes = 0;
-        announcedStorageState = '';
+        storageNoticeShown = '';
+        storageDismissedFor = null;
 
         if (user) {
           stopStorageUsageListener = subscribeStorageUsage(usage => {
@@ -9530,7 +9565,7 @@ ${failures.length} could not be uploaded: ${failures.map(f => f.fileName).join('
     {:else if syncFailureNotice}
       <div class="sync-lock-banner sync-failed" style={overlayThemeStyle} role="alert">
         <span class="sync-failed-text">{syncFailureNotice}</span>
-        <button type="button" class="sync-failed-dismiss" on:click={() => (syncFailureNotice = '')}>Dismiss</button>
+        <button type="button" class="sync-failed-dismiss" on:click={dismissSyncNotice}>Dismiss</button>
       </div>
     {/if}
     <ModeArea

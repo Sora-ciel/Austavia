@@ -56,22 +56,33 @@ const MESSAGES = {
 };
 
 /**
- * What to say about a storage record, given what has already been said.
+ * The same warning, kept on screen until somebody dismisses it.
  *
- * `announced` is the worst state this account has been told about since it was
- * last comfortable. Returns the next value for it alongside the message, so
- * the caller keeps no rules of its own.
+ * Asked 2026-12-10: "the message for storage nearly full shouldn't appear
+ * multiple times. only once and i think have it device saved that you clicked
+ * dismiss ... if you remove then put enough for it to talk about the storage
+ * again yeah it should come back. but without a change of that state it should
+ * only show as much till you dismiss then stop."
+ *
+ * `storageAnnouncement` remembered what had been said in memory only, so every
+ * launch and every sign-in said it again. Here:
+ *
+ * - `dismissed` is the state somebody pressed Dismiss on, kept on this device
+ *   (App.svelte stores it per account). Nothing at or under it is said again.
+ * - `shown` is what this run of the app has already put up, so a record
+ *   rewritten on every upload does not put it back each time.
+ * - Room again forgets the dismissal; going down to a milder state lowers it
+ *   to that state. Either way, filling up again is a change, and is said.
+ *
+ * `message` is the warning still owed (even when `show` is false because it is
+ * already up), so the caller can tell its Dismiss apart from other notices.
  */
-export function storageAnnouncement({ state = 'ok', announced = '' } = {}) {
+export function storageNotice({ state = 'ok', dismissed = '', shown = '' } = {}) {
   const now = severity(state);
+  if (now === -1) return { show: false, message: '', dismissed: '' };
 
-  // Comfortable again, or a plan with no ceiling. Forget what was said so the
-  // next time it fills up is heard.
-  if (now === -1) return { announce: false, message: '', announced: '' };
+  const settled = severity(dismissed) > now ? state : dismissed;
+  if (now <= severity(settled)) return { show: false, message: '', dismissed: settled };
 
-  // Already said this, or worse. Repeating it on every upload would make the
-  // banner furniture, and furniture is not read.
-  if (now <= severity(announced)) return { announce: false, message: '', announced };
-
-  return { announce: true, message: MESSAGES[state] || '', announced: state };
+  return { show: shown !== state, message: MESSAGES[state] || '', dismissed: settled };
 }

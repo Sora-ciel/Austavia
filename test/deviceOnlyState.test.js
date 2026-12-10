@@ -16,7 +16,7 @@ import { join, relative } from 'node:path';
 // a file that starts doing so fails this test until somebody has decided that.
 
 const DEVICE_ONLY = {
-  'App.svelte': 'last folder and mode, volume, shuffle, sync bookkeeping, type scale, theme extras, pending deletes, a note of each folder\'s calendar tasks for reminders (a copy; the folder is the truth), renames whose pictures are still being copied, the picture size last chosen on the slider after a drop (how this device lays pictures out; asked 2026-12-09, "it should start from the last chosen")',
+  'App.svelte': 'last folder and mode, volume, shuffle, sync bookkeeping, type scale, theme extras, pending deletes, a note of each folder\'s calendar tasks for reminders (a copy; the folder is the truth), renames whose pictures are still being copied, the picture size last chosen on the slider after a drop (how this device lays pictures out; asked 2026-12-09, "it should start from the last chosen"), the storage warning dismissed on this device (asked 2026-12-10, "have it device saved that you clicked dismiss")',
   'advanced-param/RightControls.svelte': 'which panels are open',
   'components/AlarmRinger.svelte': 'alarms and rings answered on this device (asked per device)',
   'components/CalendarBlock.svelte': 'the height of an hour and day or 7 days, through utils/calendarView.js',
