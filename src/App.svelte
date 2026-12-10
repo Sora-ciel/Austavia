@@ -131,7 +131,8 @@
 
   import { MODE_DEFINITIONS, MODE_ORDER, getModeDefinition, hasWallpaper } from "./Modes/modeRegistry.js";
   import { getCanvasViewport, getCanvasScroller } from './canvasState.js';
-  import { placeGroup, scrollToShow, GAP } from './utils/canvasPacking.js';
+  import { placeGroup, scrollToShow, GAP, pictureHeightFor, shareOfHeight } from './utils/canvasPacking.js';
+  import PictureSizeBar from './components/PictureSizeBar.svelte';
   import { getOpeningViewportBox } from './utils/canvasFit.js';
   import { clickOutside } from './utils/clickOutside.js';
   // Empty-versus-absent, folder-name validity and the rest of the sync rules
@@ -3906,12 +3907,72 @@
    * New blocks placed as one group among what the Canvas shows, or null off
    * the Canvas, where there is no view to place them in.
    */
-  function placeOnCanvas(items, among = blocks) {
-    const view = canvasView();
+  function placeOnCanvas(items, among = blocks, { pictureHeight = null, view = canvasView() } = {}) {
     if (!view) return null;
     const inPages = idsInPages(among);
     const existing = among.filter(b => !isUnplaced(b) && isOnCanvas(b, inPages));
-    return placeGroup({ view, existing, items });
+    return { ...placeGroup({ view, existing, items, pictureHeight }), view };
+  }
+
+  // The size slider after pictures land on the Canvas (asked 2026-12-09;
+  // components/PictureSizeBar.svelte). `sizing` is the group being sized:
+  // its blocks, what they were placed from, the view, and the history step
+  // the drop made, which the size chosen goes into -- so the drop is still
+  // one Undo step. The size last chosen is kept on this device and the next
+  // drop starts from it ("it should start from the last chosen").
+  const PICTURE_SIZE_KEY = 'austavia.pictureSize';
+  let sizing = null;
+  function lastPictureSize() {
+    try {
+      const kept = localStorage.getItem(PICTURE_SIZE_KEY);
+      const value = kept == null ? NaN : Number(kept);
+      return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : null;
+    } catch { return null; }
+  }
+  function rememberPictureSize(value) {
+    try { localStorage.setItem(PICTURE_SIZE_KEY, String(value)); } catch {}
+  }
+
+  let sizingFrame = 0;
+  let sizingWanted = null;
+  function sizePictures(share) {
+    sizingWanted = share;
+    if (!sizingFrame) sizingFrame = requestAnimationFrame(() => {
+      sizingFrame = 0;
+      if (!sizing || sizingWanted == null) return;
+      const share = sizingWanted;
+      const others = blocks.filter(b => !sizing.ids.includes(b.id));
+      const landed = placeOnCanvas(sizing.items, others, { view: sizing.view, pictureHeight: pictureHeightFor(share, sizing.view) });
+      if (!landed) return;
+      blocks = blocks.map(block => {
+        const i = sizing.ids.indexOf(block.id);
+        if (i < 0) return block;
+        const spot = landed.placed[i];
+        // Moved from outside the block, so it is drawn again where it now is.
+        return { ...block, position: { x: spot.x, y: spot.y }, size: { width: spot.width, height: spot.height }, _version: (block._version || 0) + 1 };
+      });
+      sizing = { ...sizing, share, outsideBox: landed.outsideBox };
+    });
+  }
+
+  async function finishSizing() {
+    if (!sizing) return;
+    const done = sizing;
+    sizing = null;
+    if (sizingFrame) { cancelAnimationFrame(sizingFrame); sizingFrame = 0; }
+    rememberPictureSize(done.share);
+    // The size chosen goes into the drop's own step, if nothing came after it.
+    if (historyIndex === done.historyIndex && historyIndex === history.length - 1) {
+      history = history.slice(0, historyIndex);
+      historyIndex -= 1;
+      await pushHistory(blocks, modeOrders);
+    }
+    showLanded(done.outsideBox);
+  }
+  // Anything else done ends it: another step in the history, or another mode.
+  $: if (sizing && (mode !== 'default' || historyIndex !== sizing.historyIndex)) finishSizing();
+  function finishSizingOnPress(event) {
+    if (sizing && !event.target?.closest?.('.picture-size-bar')) finishSizing();
   }
 
   // Off the Canvas: a stand-in under everything else until it opens and
@@ -5091,7 +5152,10 @@
     }
     if (!made.length) return;
 
-    const landed = placeOnCanvas(made.map(m => placementItem(m.size.width, m.size.height, 'image')));
+    const items = made.map(m => placementItem(m.size.width, m.size.height, 'image'));
+    const view = canvasView();
+    const remembered = lastPictureSize();
+    const landed = placeOnCanvas(items, blocks, { view, pictureHeight: view && remembered != null ? pictureHeightFor(remembered, view) : null });
     let standIn = standInPosition(blocks);
     const mediaBlocks = made.map((m, i) => {
       const spot = landed?.placed[i];
@@ -5113,8 +5177,19 @@
     blocks = [...blocks, ...mediaBlocks];
     modeOrders = ensureModeOrders(blocks, modeOrders);
     markCloudAttachmentDirty();
-    showLanded(landed?.outsideBox);
+    await finishSizing();
     await pushHistory(blocks, modeOrders);
+    if (landed) {
+      // The slider, from the size the drop landed at.
+      sizing = {
+        ids: mediaBlocks.map(block => block.id),
+        items,
+        view: landed.view,
+        share: remembered ?? shareOfHeight(landed.pictureHeight, landed.view),
+        outsideBox: landed.outsideBox,
+        historyIndex
+      };
+    }
   }
 
   // Music dropped anywhere goes into the library, in Playlist mode (asked
@@ -7794,6 +7869,7 @@ ${failures.length} could not be uploaded: ${failures.map(f => f.fileName).join('
     window.addEventListener("keydown", handleFullscreenShortcut);
     window.addEventListener("paste", handlePaste);
     window.addEventListener("mouseup", noteMiddleRelease, true);
+    window.addEventListener("pointerdown", finishSizingOnPress, true);
     window.addEventListener("dragstart", noteDragStarted, true);
     window.addEventListener("dragend", noteDragEnded, true);
     window.addEventListener("drop", noteDragEnded, true);
@@ -8057,6 +8133,7 @@ ${failures.length} could not be uploaded: ${failures.map(f => f.fileName).join('
     window.removeEventListener("keydown", handleFullscreenShortcut);
     window.removeEventListener("paste", handlePaste);
     window.removeEventListener("mouseup", noteMiddleRelease, true);
+    window.removeEventListener("pointerdown", finishSizingOnPress, true);
     window.removeEventListener("dragstart", noteDragStarted, true);
     window.removeEventListener("dragend", noteDragEnded, true);
     window.removeEventListener("drop", noteDragEnded, true);
@@ -9043,6 +9120,10 @@ ${failures.length} could not be uploaded: ${failures.map(f => f.fileName).join('
   on:keydown={modeShortcut}
   on:touchstart|passive={barTouchStart}
 />
+
+{#if sizing}
+  <PictureSizeBar value={sizing.share} on:input={event => sizePictures(event.detail)} on:done={finishSizing} />
+{/if}
 
 <div
   class="app"

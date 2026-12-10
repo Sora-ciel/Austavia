@@ -277,3 +277,25 @@ free spot, often under the shortest picture part-way across. Now a group's
 pictures share one height (a very wide one is shorter rather than wider
 than the view), and where nothing is in view to start from they go in
 rows: left to right, the next row at the left just under the row above.
+
+## The size slider (asked 2026-12-09, after staging b13)
+
+Sora: "after sliding the images we might have a scroll that shows ... how
+big we want the images to be. and it shows in reall time the different
+positions it gets by changing that kind o slide so that the person can kind
+of see through a bunch of algorithmic suggestins and stay one the one it
+likes the most". Then: it shows for a single picture too ("it does change
+their position too"), and "it should start from the last chosen".
+
+- After pictures are dropped or pasted onto the Canvas, a small bar with a
+  slider shows at the bottom of the view.
+- The slider is the pictures' height: from the floor (a quarter of the
+  view's shorter side) to the height of the view.
+- Moving it places the group again at that height, live: as many as fit in
+  view, the rest just past it (`placeGroup`'s `pictureHeight`).
+- It starts from the size last chosen on this device; with none, from the
+  best fit, as before.
+- It closes on Done, Escape, or anything else done. The drop, at the size
+  chosen, stays one Undo step.
+- The size last chosen is kept on this device: it is how this device lays
+  pictures out, not something somebody made.

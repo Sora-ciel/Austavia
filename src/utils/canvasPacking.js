@@ -233,9 +233,15 @@ function sameHeight(items, view) {
  * `{ x, y, width, height }`; `outside` lists the items that landed past the
  * view; `outsideBox` is the box they make, or null.
  */
-export function placeGroup({ view, existing = [], items: given, gap = GAP }) {
-  if (!given.length) return { placed: [], outside: [], outsideBox: null };
+export function placeGroup({ view, existing = [], items: given, gap = GAP, pictureHeight = null }) {
+  if (!given.length) return { placed: [], outside: [], outsideBox: null, pictureHeight: null };
   const items = sameHeight(given, view);
+  // The pictures' content height at scale 1, after sameHeight: a chosen
+  // height (the size slider) is that times the scale.
+  const contents = items.filter(i => i.scales).map(i => i.height - i.header);
+  const unit = contents.length ? Math.max(...contents) : null;
+  const fixed = pictureHeight > 0 && unit ? pictureHeight / unit : null;
+  const range = (list, area) => (fixed ? { lo: fixed, hi: fixed } : scaleRange(list, area));
   const all = existing.map(b => ({
     x: Number(b.position?.x) || 0,
     y: Number(b.position?.y) || 0,
@@ -251,7 +257,7 @@ export function placeGroup({ view, existing = [], items: given, gap = GAP }) {
   let best = null;
   for (const order of ORDERS) {
     const ordered = entries.slice().sort(order);
-    const { lo, hi } = scaleRange(items, view);
+    const { lo, hi } = range(items, view);
     const atFloor = pack(view, inView, ordered.map(e => sizeAt(e.item, lo)), gap, { anchors: inView, skip: true });
     const fits = ordered.filter((_, i) => atFloor[i]);
     if (!fits.length) continue;
@@ -264,12 +270,13 @@ export function placeGroup({ view, existing = [], items: given, gap = GAP }) {
         (Math.abs(score[1] - best.score[1]) <= best.score[1] * 0.001 && score[2] > best.score[2] + 1)));
     if (better) best = { score, fits, spots: fit.spots };
   }
+  const heightAt = scale => (unit ? unit * scale : null);
 
   const placed = new Array(items.length).fill(null);
   if (best) best.fits.forEach((e, i) => { placed[e.index] = best.spots[i]; });
 
   const rest = entries.filter(e => !placed[e.index]);
-  if (!rest.length) return { placed, outside: [], outsideBox: null };
+  if (!rest.length) return { placed, outside: [], outsideBox: null, pictureHeight: heightAt(best.score[1]) };
 
   // The rest: a view-sized region just below or just right of what is in
   // view, whichever is nearer the view's centre, packed against every block
@@ -285,7 +292,7 @@ export function placeGroup({ view, existing = [], items: given, gap = GAP }) {
     : { x: rightX, y: view.y, width: view.width, height: view.height };
   const obstacles = [...all, ...placed.filter(Boolean)];
   const restItems = rest.map(e => e.item);
-  const { lo, hi } = scaleRange(restItems, region);
+  const { lo, hi } = range(restItems, region);
   let fit = null;
   for (const order of ORDERS) {
     const ordered = rest.slice().sort(order);
@@ -299,7 +306,29 @@ export function placeGroup({ view, existing = [], items: given, gap = GAP }) {
   }
   fit.ordered.forEach((e, i) => { placed[e.index] = fit.spots[i]; });
   const outside = rest.map(e => e.index).sort((a, b) => a - b);
-  return { placed, outside, outsideBox: boxOf(outside.map(i => placed[i])) };
+  return {
+    placed,
+    outside,
+    outsideBox: boxOf(outside.map(i => placed[i])),
+    pictureHeight: heightAt(best ? best.score[1] : (fit.scale ?? lo))
+  };
+}
+
+/**
+ * The size slider (asked 2026-12-09): `share` from 0 to 1 is a picture's
+ * height, from the smallest a picture may be to the height of the view.
+ */
+export function pictureHeightFor(share, view, header = 30) {
+  const lo = Math.min(view.width, view.height) * FLOOR_SHARE;
+  const hi = Math.max(lo, view.height * FIT - header);
+  return lo + Math.max(0, Math.min(1, share)) * (hi - lo);
+}
+
+/** Where a picture height sits on the slider, from 0 to 1. */
+export function shareOfHeight(height, view, header = 30) {
+  const lo = Math.min(view.width, view.height) * FLOOR_SHARE;
+  const hi = Math.max(lo, view.height * FIT - header);
+  return hi > lo ? Math.max(0, Math.min(1, (height - lo) / (hi - lo))) : 0;
 }
 
 /**

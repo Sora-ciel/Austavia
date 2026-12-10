@@ -160,3 +160,33 @@ test('pictures added together line up in rows, each row starting at the left und
     }
   });
 });
+
+// Asked by Sora, 2026-12-09: a slider after a drop for "how big we want the
+// images to be", showing "in reall time the different positions it gets".
+import { pictureHeightFor, shareOfHeight } from '../src/utils/canvasPacking.js';
+
+test('the size slider runs from the smallest a picture may be to the height of the view', () => {
+  assert.equal(Math.round(pictureHeightFor(0, VIEW)), Math.round(Math.min(VIEW.width, VIEW.height) / 4));
+  assert.ok(pictureHeightFor(1, VIEW) > VIEW.height * 0.85 && pictureHeightFor(1, VIEW) <= VIEW.height);
+  assert.ok(Math.abs(shareOfHeight(pictureHeightFor(0.4, VIEW), VIEW) - 0.4) < 1e-9);
+});
+
+test('with a size chosen, the pictures are that height', () => {
+  const h = pictureHeightFor(0.3, VIEW);
+  const { placed } = placeGroup({ view: VIEW, existing: [], items: [picture(700, 700), picture(900, 600)], pictureHeight: h });
+  for (const p of placed) assert.ok(Math.abs(p.height - 30 - h) < 0.5);
+});
+
+test('a bigger size puts fewer in view, and the rest just past it', () => {
+  const items = Array.from({ length: 6 }, () => picture(700, 700));
+  const small = placeGroup({ view: VIEW, existing: [], items, pictureHeight: pictureHeightFor(0, VIEW) });
+  const big = placeGroup({ view: VIEW, existing: [], items, pictureHeight: pictureHeightFor(1, VIEW) });
+  assert.deepEqual(small.outside, []);
+  assert.ok(big.outside.length > 0);
+  noOverlaps(big.placed);
+});
+
+test('the best fit says what size it chose, so the slider can start there', () => {
+  const { pictureHeight } = placeGroup({ view: VIEW, existing: [], items: [picture(700, 700), picture(900, 600)] });
+  assert.ok(pictureHeight > 0);
+});
