@@ -1,4 +1,5 @@
 <script>
+  import { onMenuEvent, onRightRelease } from '../utils/rightPress.js';
   import { createEventDispatcher, onMount } from 'svelte';
   import { setCanvasScale, setCanvasRef } from '../canvasState.js';
   import ModeBackground from '../components/ModeBackground.svelte';
@@ -308,7 +309,16 @@
     isPanning = false;
     document.removeEventListener('mousemove', onPanMove);
     document.removeEventListener('mouseup', stopRightClickPan);
+    // A menu asked for during the press (Linux) opens now, unless it was a
+    // roam (utils/rightPress.js).
+    const waiting = menuWaiting;
+    menuWaiting = null;
+    if (onRightRelease({ menuWaiting: Boolean(waiting), panned: hasPanned }) === 'open') {
+      hasPanned = false;
+      openMenuAt(waiting);
+    }
   }
+  let menuWaiting = null;
 
   function onMouseDown(event) {
     if (event.ctrlKey && event.button === 1) {
@@ -352,15 +362,24 @@
 
   function onContextMenu(event) {
     event.preventDefault();
-    const wasPanning = hasPanned;
-    stopRightClickPan();
-    hasPanned = false;
-    // A right-click-drag pan just ended — don't also pop the block menu.
-    if (wasPanning) return;
     const blockId = event.target?.closest?.('[data-block-id]')?.dataset.blockId || rightPressBlockId;
+    const at = { blockId, x: event.clientX, y: event.clientY };
+    // On Linux this comes at the press, while the right button is still held
+    // for a roam; on Windows, after it is let go (utils/rightPress.js).
+    const outcome = onMenuEvent({ pressed: isPanning, panned: hasPanned });
+    if (outcome === 'later') {
+      menuWaiting = at;
+      return;
+    }
+    hasPanned = false;
+    rightPressBlockId = null;
+    if (outcome === 'open') openMenuAt(at);
+  }
+
+  function openMenuAt({ blockId, x, y }) {
     rightPressBlockId = null;
     if (!blockId) return;
-    openCanvasCtxMenuForBlock(blockId, event.clientX, event.clientY);
+    openCanvasCtxMenuForBlock(blockId, x, y);
   }
 
   function onCanvasTouchStart(event) {
