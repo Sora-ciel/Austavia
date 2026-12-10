@@ -130,7 +130,8 @@
   } from './utils/hatoTheme.js';
 
   import { MODE_DEFINITIONS, MODE_ORDER, getModeDefinition, hasWallpaper } from "./Modes/modeRegistry.js";
-  import { getCanvasViewport } from './canvasState.js';
+  import { getCanvasViewport, getCanvasScroller } from './canvasState.js';
+  import { placeGroup, scrollToShow, GAP } from './utils/canvasPacking.js';
   import { getOpeningViewportBox } from './utils/canvasFit.js';
   import { clickOutside } from './utils/clickOutside.js';
   // Empty-versus-absent, folder-name validity and the rest of the sync rules
@@ -3887,88 +3888,52 @@
     }
   }
 
-  // Places a new block without overlapping existing ones. Anchored to the
-  // viewport the user is actually looking at (when on the canvas), with a
-  // fine-grained sweep that finds real gaps instead of jumping to wherever
-  // some unrelated existing block happens to sit.
-  // Drop a block where the user is actually looking. Repeat additions cascade
-  // by a small step rather than stacking invisibly on the same spot.
-  function findViewportCenterPosition(existingBlocks, width, height) {
-    const vp = getCanvasViewport();
-    if (!vp) return null;
-
-    const CASCADE_STEP = 28;
-    const centreX = Math.max(0, vp.canvasX + (vp.canvasVisibleW - width) / 2);
-    const centreY = Math.max(0, vp.canvasY + (vp.canvasVisibleH - height) / 2);
-
-    const occupied = (x, y) => existingBlocks.some(b =>
-      Math.abs((b.position?.x ?? 0) - x) < 1 && Math.abs((b.position?.y ?? 0) - y) < 1
-    );
-
-    let x = centreX;
-    let y = centreY;
-    for (let step = 0; step < 40 && occupied(x, y); step++) {
-      x = centreX + (step + 1) * CASCADE_STEP;
-      y = centreY + (step + 1) * CASCADE_STEP;
-    }
-    return { x, y };
+  // Where new blocks land on the Canvas: one rule for every way of adding,
+  // as a group -- utils/canvasPacking.js decides, this reads the view, writes
+  // the positions and scrolls (asked 2026-12-09; design in
+  // docs/superpowers/specs/2026-12-09-canvas-placement-design.md).
+  function canvasView() {
+    const vp = mode === 'default' ? getCanvasViewport() : null;
+    return vp ? { x: vp.canvasX, y: vp.canvasY, width: vp.canvasVisibleW, height: vp.canvasVisibleH } : null;
   }
 
-  function findFreePosition(existingBlocks, width, height) {
-    const PADDING = 4;
-    const SWEEP_STEP = 28;
+  /** What the packing needs of a block: its size, and whether it is a picture, which scales. */
+  const placementItem = (width, height, type) => ({
+    width, height, scales: type === 'image', header: type === 'image' ? MEDIA_HEADER_HEIGHT : 0
+  });
+
+  /**
+   * New blocks placed as one group among what the Canvas shows, or null off
+   * the Canvas, where there is no view to place them in.
+   */
+  function placeOnCanvas(items, among = blocks) {
+    const view = canvasView();
+    if (!view) return null;
+    const inPages = idsInPages(among);
+    const existing = among.filter(b => !isUnplaced(b) && isOnCanvas(b, inPages));
+    return placeGroup({ view, existing, items });
+  }
+
+  // Off the Canvas: a stand-in under everything else until it opens and
+  // places the block properly (utils/canvasPlacement.js).
+  function standInPosition(existingBlocks) {
+    const maxY = Math.max(0, ...existingBlocks.map(b => (b.position?.y ?? 0) + (b.size?.height ?? 280)));
+    return { x: 100, y: maxY + GAP };
+  }
+
+  // What landed past the view is scrolled to -- smoothly, "not a
+  // teleportations but a kind of simple animation" (Sora, 2026-12-09) --
+  // once the Canvas has grown to hold it.
+  async function showLanded(outsideBox) {
+    if (!outsideBox) return;
+    await tick();
     const vp = mode === 'default' ? getCanvasViewport() : null;
-
-    function overlaps(x, y) {
-      return existingBlocks.some(b => {
-        const bx = b.position?.x ?? 0;
-        const by = b.position?.y ?? 0;
-        const bw = b.size?.width ?? 420;
-        const bh = b.size?.height ?? 280;
-        return !(x + width + PADDING <= bx || bx + bw + PADDING <= x ||
-                 y + height + PADDING <= by || by + bh + PADDING <= y);
-      });
-    }
-
-    if (!vp) {
-      // No live canvas viewport (different mode, or canvas not mounted yet):
-      // stack below the lowest existing block instead of guessing blindly.
-      const maxY = Math.max(0, ...existingBlocks.map(b => (b.position?.y ?? 0) + (b.size?.height ?? 280)));
-      return { x: 100, y: maxY + PADDING };
-    }
-
-    const originX = Math.max(0, vp.canvasX + PADDING);
-    const originY = Math.max(0, vp.canvasY + PADDING);
-    const sweepMaxX = vp.canvasX + vp.canvasVisibleW - width;
-    // Search a few screens below the fold too, not just the exact visible
-    // area — so a burst of additions (several pastes/drops in a row) tiles
-    // into a grid near the viewport instead of falling straight to the
-    // single-column "stack below" fallback the moment the visible area fills.
-    const sweepMaxY = vp.canvasY + vp.canvasVisibleH * 3 - height;
-
-    if (sweepMaxX >= originX) {
-      for (let y = originY; y <= Math.max(originY, sweepMaxY); y += SWEEP_STEP) {
-        for (let x = originX; x <= sweepMaxX; x += SWEEP_STEP) {
-          if (!overlaps(x, y)) return { x, y };
-        }
-      }
-    }
-
-    // Nothing free inside the current view — extend just past the bottom of
-    // what's visible (only counting blocks that actually overlap the
-    // viewport horizontally) so the new block needs at most a small scroll
-    // to reach, instead of landing next to some block far away on the canvas.
-    const visibleBottom = Math.max(
-      vp.canvasY + vp.canvasVisibleH,
-      ...existingBlocks
-        .filter(b => {
-          const bx = b.position?.x ?? 0;
-          const bw = b.size?.width ?? 420;
-          return bx < vp.canvasX + vp.canvasVisibleW && bx + bw > vp.canvasX;
-        })
-        .map(b => (b.position?.y ?? 0) + (b.size?.height ?? 280))
-    );
-    return { x: originX, y: visibleBottom + PADDING };
+    const scroller = getCanvasScroller();
+    if (!vp || !scroller) return;
+    const to = scrollToShow({ x: vp.canvasX, y: vp.canvasY, width: vp.canvasVisibleW, height: vp.canvasVisibleH }, outsideBox);
+    if (!to) return;
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    scroller.scrollTo({ left: to.x * vp.scale, top: to.y * vp.scale, behavior: still ? 'auto' : 'smooth' });
   }
 
   function getFittedMediaBlockSize(naturalWidth, naturalHeight) {
@@ -4317,13 +4282,20 @@
       await tick();
       if (mode !== 'default') return;
       const inPages = idsInPages(blocks);
-      const next = placeWaitingBlocks(blocks, (placed, width, height) => findFreePosition(placed, width, height), { shown: block => isOnCanvas(block, inPages) });
+      let landed = null;
+      const next = placeWaitingBlocks(blocks, (placed, waiting) => {
+        const view = canvasView();
+        if (!view) return [];
+        landed = placeGroup({ view, existing: placed, items: waiting.map(b => placementItem(b.size?.width ?? 300, b.size?.height ?? 200, b.type)) });
+        return landed.placed;
+      }, { shown: block => isOnCanvas(block, inPages) });
       if (next === blocks) return;
       const before = new Map(blocks.map(block => [block.id, block]));
       // Moved from outside the block, so it is drawn again where it now is.
       blocks = next.map(block => (isUnplaced(before.get(block.id)) ? { ...block, _version: (block._version || 0) + 1 } : block));
       await persistAutosave(blocks, modeOrders);
       hasUnsnapshottedChanges = true;
+      showLanded(landed?.outsideBox);
     } finally {
       placingWaiting = false;
     }
@@ -4378,14 +4350,14 @@
     // big enough to read some of it.
     const blockW = type === 'clock' ? 260 : type === 'nest' ? 380 : type === 'calendar' ? 340 : type === 'page' ? 380 : 300;
     const blockH = type === 'clock' ? 150 : type === 'nest' ? 260 : type === 'page' ? 420 : type === 'calendar' ? 480 : 200;
-    // Added deliberately from the menu, so put it where the user is looking —
-    // unlike a burst of dropped media, which tiles with findFreePosition.
-    // Made in another mode, it waits to be placed when the Canvas opens
-    // (utils/canvasPlacement.js); until then it sits under everything else.
-    const onCanvas = mode === 'default';
-    const position = onCanvas
-      ? (findViewportCenterPosition(blocks, blockW, blockH) ?? findFreePosition(blocks, blockW, blockH))
-      : findFreePosition(blocks, blockW, blockH);
+    // On the Canvas it lands by the same rule as everything added there
+    // (utils/canvasPacking.js). Made in another mode, it waits to be placed
+    // when the Canvas opens (utils/canvasPlacement.js); until then it sits
+    // under everything else.
+    const landed = placeOnCanvas([placementItem(blockW, blockH, type)]);
+    const onCanvas = Boolean(landed);
+    const position = landed ? { x: landed.placed[0].x, y: landed.placed[0].y } : standInPosition(blocks);
+    if (landed) showLanded(landed.outsideBox);
     const newBlock = applyHistoryTriggers({
       id: crypto.randomUUID(),
       type,
@@ -5060,52 +5032,77 @@
   }
 
   async function addImageBlockFromFile(file) {
-    if (!file) return;
-    if (!file.type?.startsWith('image/') && !file.type?.startsWith('video/')) return;
+    await addMediaBlocksFromFiles([file]);
+  }
 
-    // Asked before the picture is read, not after it has uploaded. The server
-    // is still what enforces the ceiling -- see utils/uploadAllowance.js --
-    // but it can only answer once the file has landed in the bucket, which is
-    // half a minute after the moment the answer was useful.
-    const verdict = attachmentVerdict({
-      bytes: file.size,
-      usage: shownStorageUsage,
-      signedIn: Boolean(authUser),
-      autoSync: autoSyncEnabled
-    });
+  /**
+   * Pictures and videos as blocks, all of one drop or paste together: read
+   * first, then placed as one group -- ordered and sized to fill the view
+   * (utils/canvasPacking.js, asked 2026-12-09) -- and undone in one step.
+   */
+  async function addMediaBlocksFromFiles(files) {
+    const made = [];
+    for (const file of files) {
+      if (!file) continue;
+      if (!file.type?.startsWith('image/') && !file.type?.startsWith('video/')) continue;
 
-    if (!verdict.allow) {
-      // A dialog, because this stops something that was just asked for and
-      // owes a reason for it.
-      await appAlert(verdict.message);
-      return;
+      // Asked before the picture is read, not after it has uploaded. The server
+      // is still what enforces the ceiling -- see utils/uploadAllowance.js --
+      // but it can only answer once the file has landed in the bucket, which is
+      // half a minute after the moment the answer was useful.
+      const verdict = attachmentVerdict({
+        bytes: file.size,
+        usage: shownStorageUsage,
+        signedIn: Boolean(authUser),
+        autoSync: autoSyncEnabled
+      });
+
+      if (!verdict.allow) {
+        // A dialog, because this stops something that was just asked for and
+        // owes a reason for it.
+        await appAlert(verdict.message);
+        continue;
+      }
+
+      // Worth knowing, not worth interrupting for.
+      if (verdict.message) syncFailureNotice = verdict.message;
+      pendingStorageBytes += Math.max(0, Number(file.size) || 0);
+
+      try {
+        const src = await readAsDataUrl(file);
+        if (typeof src !== 'string') continue;
+        const isVideo = file.type.startsWith('video/');
+        const natural = await loadMediaNaturalSize(src, isVideo);
+        made.push({ src, size: getFittedMediaBlockSize(natural.width, natural.height) });
+      } catch (error) {
+        console.error('Failed to read a picture:', error);
+      }
     }
+    if (!made.length) return;
 
-    // Worth knowing, not worth interrupting for.
-    if (verdict.message) syncFailureNotice = verdict.message;
-    pendingStorageBytes += Math.max(0, Number(file.size) || 0);
-
-    const src = await readAsDataUrl(file);
-    if (typeof src !== 'string') return;
-
-    const isVideo = file.type.startsWith('video/');
-    const natural = await loadMediaNaturalSize(src, isVideo);
-    const { width: imgW, height: imgH } = getFittedMediaBlockSize(natural.width, natural.height);
-    const mediaBlock = applyHistoryTriggers({
-      id: crypto.randomUUID(),
-      type: 'image',
-      content: '',
-      src,
-      position: findFreePosition(blocks, imgW, imgH),
-      size: { width: imgW, height: imgH },
-      ...newBlockColors,
-      ...(mode === 'default' ? {} : { [UNPLACED]: true }),
-      _version: 0
+    const landed = placeOnCanvas(made.map(m => placementItem(m.size.width, m.size.height, 'image')));
+    let standIn = standInPosition(blocks);
+    const mediaBlocks = made.map((m, i) => {
+      const spot = landed?.placed[i];
+      const position = spot ? { x: spot.x, y: spot.y } : standIn;
+      if (!spot) standIn = { x: standIn.x, y: standIn.y + m.size.height + GAP };
+      return applyHistoryTriggers({
+        id: crypto.randomUUID(),
+        type: 'image',
+        content: '',
+        src: m.src,
+        position,
+        size: spot ? { width: spot.width, height: spot.height } : m.size,
+        ...newBlockColors,
+        ...(landed ? {} : { [UNPLACED]: true }),
+        _version: 0
+      });
     });
 
-    blocks = [...blocks, mediaBlock];
+    blocks = [...blocks, ...mediaBlocks];
     modeOrders = ensureModeOrders(blocks, modeOrders);
     markCloudAttachmentDirty();
+    showLanded(landed?.outsideBox);
     await pushHistory(blocks, modeOrders);
   }
 
@@ -5164,12 +5161,10 @@
       return;
     }
 
-    for (const file of mediaFiles) {
-      try {
-        await addImageBlockFromFile(file);
-      } catch (error) {
-        console.error('Failed to import dropped media:', error);
-      }
+    try {
+      await addMediaBlocksFromFiles(mediaFiles);
+    } catch (error) {
+      console.error('Failed to import dropped media:', error);
     }
   }
 
@@ -5267,10 +5262,7 @@
 
     try {
       if (kind === 'image') {
-        for (const item of imageItems) {
-          const file = item.getAsFile();
-          if (file) await addImageBlockFromFile(file);
-        }
+        await addMediaBlocksFromFiles(imageItems.map(item => item.getAsFile()).filter(Boolean));
       } else if (kind === 'html') {
         // One block, as it was copied: lists, headings, pictures and all.
         // Through the same allowlist task text uses, since this came from
@@ -5290,19 +5282,21 @@
 
   async function addTextBlockFromContent(content) {
     const txtW = 300, txtH = 200;
+    const landed = placeOnCanvas([placementItem(txtW, txtH, 'text')]);
     const newBlock = applyHistoryTriggers({
       id: crypto.randomUUID(),
       type: 'text',
       content,
       src: '',
-      position: findFreePosition(blocks, txtW, txtH),
+      position: landed ? { x: landed.placed[0].x, y: landed.placed[0].y } : standInPosition(blocks),
       size: { width: txtW, height: txtH },
       ...newBlockColors,
-      ...(mode === 'default' ? {} : { [UNPLACED]: true }),
+      ...(landed ? {} : { [UNPLACED]: true }),
       _version: 0
     });
     blocks = [...blocks, newBlock];
     modeOrders = ensureModeOrders(blocks, modeOrders);
+    showLanded(landed?.outsideBox);
     await pushHistory(blocks, modeOrders);
   }
 

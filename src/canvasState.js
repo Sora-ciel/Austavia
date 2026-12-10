@@ -17,3 +17,6 @@ export function getCanvasViewport() {
     scale: s
   };
 }
+
+/** The Canvas's scrolling element, to bring something into view; null when it is not open. */
+export function getCanvasScroller() { return _canvasRef; }
