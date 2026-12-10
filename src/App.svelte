@@ -4328,8 +4328,19 @@
         return { ...block, src: change.to, _version: (block._version || 0) + 1 };
       });
       if (any) {
+        // The history gets the reference too, rather than being told there
+        // is a change it has not seen: that made the next Undo record the
+        // swap as a step of its own, so undoing a drop of several pictures
+        // took two presses (seen 2026-12-09). The picture is the same either
+        // way, so every step that holds it may hold it by reference.
+        history = history.map(entry => {
+          let next = entry;
+          for (const { from, to } of changed.values()) {
+            if (typeof from === 'string' && next.includes(from)) next = next.split(from).join(to);
+          }
+          return next;
+        });
         await persistAutosave(blocks, modeOrders);
-        hasUnsnapshottedChanges = true;
       }
     } catch (error) {
       console.warn('Could not keep picture blocks by reference:', error);
