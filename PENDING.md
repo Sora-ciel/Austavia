@@ -1561,16 +1561,45 @@ speculatively — wait for a report that says so.
 
 - **Pictures flash out while scrolling a Canvas full of them** (reported
   2026-12-09 on staging b17, Linux app only; the browser is smooth). The
-  machine is Intel + NVIDIA on KDE, the app through XWayland. Ruled out on
-  2026-12-10, each launched by Sora: `WEBKIT_DISABLE_DMABUF_RENDERER=1`,
-  `WEBKIT_DISABLE_COMPOSITING_MODE=1`, `AUSTAVIA_WAYLAND=1` and
-  `WEBKIT_SKIA_ENABLE_CPU_RENDERING=1` all still flash. What does change it:
-  one picture more or fewer turns it on or off -- a memory budget for decoded
-  pictures. Fix built in staging b19: pictures are shown from copies the size
-  they are drawn (utils/displayCopy.js decides, utils/displayCopies.js makes
-  them, ImgBlock shows them; following the zoom). If b19 still flashes, the
-  next suspect is the copies being made all at once after opening a folder
-  -- measure how many pictures it takes before and after.
+  machine is Intel + NVIDIA on KDE, the app through XWayland. Where it stood
+  on 2026-12-10, when Sora went to Windows:
+  - **One picture more or fewer turns it on or off** (Sora, removing and
+    adding pictures one at a time).
+  - **Ruled out, each launched by Sora, all still flash:**
+    `WEBKIT_DISABLE_DMABUF_RENDERER=1`, `WEBKIT_DISABLE_COMPOSITING_MODE=1`,
+    `AUSTAVIA_WAYLAND=1`, `WEBKIT_SKIA_ENABLE_CPU_RENDERING=1`. So not the
+    drawing path, and not tiles falling behind (with compositing off there
+    are no tiles, and it still flashed).
+  - **Ruled out: the size of each picture.** Staging b19 shows every picture
+    from a copy the size it is drawn (utils/displayCopy.js,
+    utils/displayCopies.js, ImgBlock); Sora saw the copies in the app and it
+    flashed "as much". The copies stay: they are lighter and sharp when
+    zoomed, but they are not the fix.
+  - **Not off-screen unloading**: the Canvas never unmounts blocks (no
+    virtualising, no content-visibility on blocks; only TipTap uses it).
+  - **Cache model** is WEB_BROWSER (WebKitGTK 2.52's default; wry 0.52.1
+    sets none), so not the tiny DOCUMENT_VIEWER cache.
+  - **Memory, measured** (WebKitWebProcess RSS every 0.2s while Sora
+    scrolled): 212MB at launch, ~770MB with the folder open, then a cycle --
+    up ~250-300MB within half a second while scrolling, down ~170-190MB
+    about 2.5s later, peaking near 900MB. Something is decoded again and
+    released, over and over. Note: Sora found the app much slower while the
+    recorder ran (pgrep + /proc every 0.2s), and it flashed less then.
+  - `WEBKIT_DEBUG=MemoryPressure` printed nothing (the run closed before a
+    flash; worth one more try with the app left open while scrolling).
+  - **Next suspect: WebKit's memory pressure handler** releasing decoded
+    images when the web process passes its threshold (believed ~1/3 of a
+    3GB base by default). Raising it needs `MemoryPressureSettings` on the
+    WebContext at construction -- wry builds the context itself
+    (wry/src/webkitgtk/web_context.rs), so it means patching wry
+    (webkit2gtk-rs 2.0.1 has the binding behind feature `v2_34`).
+    Confirm before patching.
+  - **A reproduction, not yet working**: tools/flash-repro/ (flash.py drives
+    WebKitGTK on Xephyr :9 against `npm run dev`, drops N 4000x3000 photos,
+    scrolls, grabs the screen each frame and counts frames where the
+    coloured picture area dips). The 40-photo run timed out at 400s before
+    scrolling; an 8-photo run was stopped unfinished. Find where it stalls
+    (the drop into a persistent data dir, or making the photos) first.
 
 - **Scrolling a Canvas text block is not smooth** (reported 2026-11-27,
   the guide block in the newcomer folder; parked by Sora the same day).
