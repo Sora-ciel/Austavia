@@ -153,6 +153,7 @@
   import { explainSyncFailure, TOO_OLD_MESSAGE } from './utils/syncErrors.js';
   import { describeStorageUsage } from './utils/storageUsage.js';
   import { storageAnnouncement } from './utils/storageAlerts.js';
+  import { pressEndsSizing } from './utils/sizingPress.js';
   import { attachmentVerdict, inlinePictureVerdict, freeSpaceBeforeSaving } from './utils/uploadAllowance.js';
   import { estimatedUsage, driftReport, describeDrift } from './utils/storageEstimate.js';
   import { usageForPlan } from './utils/planLimits.js';
@@ -3972,7 +3973,7 @@
   // Anything else done ends it: another step in the history, or another mode.
   $: if (sizing && (mode !== 'default' || historyIndex !== sizing.historyIndex)) finishSizing();
   function finishSizingOnPress(event) {
-    if (sizing && !event.target?.closest?.('.picture-size-bar')) finishSizing();
+    if (sizing && pressEndsSizing(event.target)) finishSizing();
   }
 
   // Off the Canvas: a stand-in under everything else until it opens and
