@@ -28,7 +28,7 @@ export const GAP = 4;
 /** A picture's largest size: 94% of the view, as pictures have opened since 2025. */
 const FIT = 0.94;
 
-/** A picture's shorter side is never under this share of the view's shorter side. */
+/** A picture is never shorter than this share of the view's shorter side. */
 const FLOOR_SHARE = 0.25;
 
 const ORDERS = [
@@ -63,6 +63,7 @@ function distance(a, b) {
  * that does not fit ends the try (null).
  */
 function pack(region, obstacles, sizes, gap, { anchors = [], skip = false } = {}) {
+  if (!anchors.length) return packRows(region, obstacles, sizes, gap, { skip });
   const taken = obstacles.slice();
   const near = anchors.slice();
   const out = [];
@@ -107,6 +108,55 @@ function pack(region, obstacles, sizes, gap, { anchors = [], skip = false } = {}
   return out;
 }
 
+/**
+ * Where nothing is in view to start from: rows. Each block goes to the
+ * leftmost free spot on the current row; when the row has no room for it,
+ * the next row starts at the left, just under the row above (Sora,
+ * 2026-12-09: "the second line of blocks a start a lot farther than the
+ * others" -- placed at the highest free spot, the next row began under
+ * whichever block was shortest).
+ */
+function packRows(region, obstacles, sizes, gap, { skip = false } = {}) {
+  const taken = obstacles.slice();
+  const out = [];
+  const right = region.x + region.width - gap;
+  const bottom = region.y + region.height - gap;
+  let rowY = region.y + gap;
+  let rowBottom = null; // the lowest edge of what this row holds so far
+  for (const size of sizes) {
+    let spot = null;
+    let y = rowY;
+    let bottomSoFar = rowBottom;
+    while (!spot && y + size.height <= bottom + 1e-6) {
+      const xs = [region.x + gap, ...taken.map(o => o.x + o.width + gap)].sort((a, b) => a - b);
+      for (const x of xs) {
+        if (x < region.x || x + size.width > right + 1e-6) continue;
+        const tryAt = { x, y, width: size.width, height: size.height };
+        if (taken.every(o => apart(tryAt, o, gap - 1e-6))) { spot = tryAt; break; }
+      }
+      if (spot) break;
+      // The next row: under this one when it holds something, otherwise
+      // under the nearest thing in the way.
+      const below = bottomSoFar != null
+        ? bottomSoFar + gap
+        : Math.min(...taken.map(o => o.y + o.height + gap).filter(v => v > y + 1e-6), Infinity);
+      if (!Number.isFinite(below)) break;
+      y = below;
+      bottomSoFar = null;
+    }
+    if (!spot) {
+      if (!skip) return null;
+      out.push(null);
+      continue;
+    }
+    if (spot.y !== rowY) { rowY = spot.y; rowBottom = null; }
+    rowBottom = Math.max(rowBottom ?? -Infinity, spot.y + spot.height);
+    taken.push(spot);
+    out.push(spot);
+  }
+  return out;
+}
+
 /** The scales a group of pictures may take: [floor, largest]. */
 function scaleRange(items, view) {
   const floor = Math.min(view.width, view.height) * FLOOR_SHARE;
@@ -116,7 +166,9 @@ function scaleRange(items, view) {
     if (!item.scales) continue;
     const content = Math.max(1, item.height - item.header);
     hi = Math.min(hi, (view.width * FIT) / item.width, (view.height * FIT - item.header) / content);
-    lo = Math.max(lo, floor / Math.min(item.width, content));
+    // The floor is on a picture's height: pictures sit in rows, and a tall
+    // narrow one is still easy to make out when it is thin.
+    lo = Math.max(lo, floor / content);
   }
   if (hi === Infinity) return { lo: 1, hi: 1 };
   hi = Math.max(hi, 1e-3);
@@ -153,6 +205,26 @@ const boxOf = rects => {
 };
 
 /**
+ * The pictures of a group made one height, each keeping its shape, so they
+ * sit in tidy rows: at different heights, the next row began under whichever
+ * picture was shortest, part-way across (Sora, 2026-12-09, staging b12: "the
+ * second line of blocks a start a lot farther than the others").
+ */
+function sameHeight(items, view) {
+  const contents = items.filter(i => i.scales).map(i => i.height - i.header);
+  if (contents.length < 2) return items;
+  const tallest = Math.max(...contents);
+  return items.map(i => {
+    if (!i.scales) return i;
+    const content = Math.max(1, i.height - i.header);
+    // No wider than the view: a very wide picture is shorter instead, rather
+    // than making every picture in the group small.
+    const k = Math.min(tallest / content, (view.width * FIT) / i.width);
+    return { ...i, width: i.width * k, height: content * k + i.header };
+  });
+}
+
+/**
  * Places `items` -- `{ width, height, scales, header }`, pictures at their
  * fitted size -- among `existing` blocks (`{ position, size }`, the shown
  * ones), looking at `view` (`{ x, y, width, height }`, canvas units).
@@ -161,8 +233,9 @@ const boxOf = rects => {
  * `{ x, y, width, height }`; `outside` lists the items that landed past the
  * view; `outsideBox` is the box they make, or null.
  */
-export function placeGroup({ view, existing = [], items, gap = GAP }) {
-  if (!items.length) return { placed: [], outside: [], outsideBox: null };
+export function placeGroup({ view, existing = [], items: given, gap = GAP }) {
+  if (!given.length) return { placed: [], outside: [], outsideBox: null };
+  const items = sameHeight(given, view);
   const all = existing.map(b => ({
     x: Number(b.position?.x) || 0,
     y: Number(b.position?.y) || 0,

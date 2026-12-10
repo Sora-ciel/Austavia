@@ -249,8 +249,9 @@ and in the staging app.
   refused: blocks already touching are fine, and the gap is a constant the
   module takes); new blocks are placed 4px apart, the top of that range,
   for the leeway of grabbing an edge.
-- **Floor: a picture's shorter side is at least a quarter of the view's
-  shorter side.** About 200px on a laptop screen, and about 90px across a
+- **Floor: a picture's height is at least a quarter of the view's
+  shorter side** (its shorter side at first; changed after staging b12, as
+  a tall narrow picture kept a whole group from shrinking into view). About 200px on a laptop screen, and about 90px across a
   phone.
 - **Orders tried:** as added, tallest first, widest first, largest first.
   Four is cheap, and more rarely changes the result.
@@ -266,3 +267,13 @@ and in the staging app.
   pictures. Past that, the builder may try fewer orders.
 - Whether `getFittedMediaBlockSize` survives as the "largest scale" helper or
   folds into the module.
+
+## After staging b12
+
+Sora, 2026-12-09: "less tidy. even for empty space ... it did the second line
+of blocks a start a lot farther than the others." Pictures of different
+shapes came out at different heights, and each next one took the highest
+free spot, often under the shortest picture part-way across. Now a group's
+pictures share one height (a very wide one is shorter rather than wider
+than the view), and where nothing is in view to start from they go in
+rows: left to right, the next row at the left just under the row above.

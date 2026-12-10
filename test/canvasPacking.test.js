@@ -96,7 +96,7 @@ test('pictures are never made smaller than the floor', () => {
   const items = Array.from({ length: 40 }, () => picture(700, 700));
   const { placed } = placeGroup({ view: VIEW, existing: [], items });
   const floor = Math.min(VIEW.width, VIEW.height) / 4;
-  for (const p of placed) assert.ok(Math.min(p.width, p.height - 30) >= floor - 0.5, 'not too small');
+  for (const p of placed) assert.ok(p.height - 30 >= floor - 0.5, 'not too small');
   noOverlaps(placed);
 });
 
@@ -139,4 +139,24 @@ test('the Canvas scrolls just far enough to show what landed past the view', () 
 test('nothing to show, nothing scrolls', () => {
   assert.equal(scrollToShow(VIEW, null), null);
   assert.equal(scrollToShow(VIEW, { x: 10, y: 10, width: 100, height: 100 }), null);
+});
+
+// Sora, 2026-12-09, on staging b12: "less tidy. even for empty space ... it
+// did the second line of blocks a start a lot farther than the others."
+// Pictures of different shapes came out at different heights, so the next
+// row began under whichever was shortest, part-way across.
+test('pictures added together line up in rows, each row starting at the left under the one above', () => {
+  const items = [picture(1128, 846), picture(555, 740), picture(1128, 635), picture(740, 740), picture(416, 740), picture(1128, 564)];
+  const { placed, outside } = placeGroup({ view: VIEW, existing: [], items });
+  assert.deepEqual(outside, []);
+  const rows = [...new Set(placed.map(p => Math.round(p.y)))].sort((a, b) => a - b);
+  assert.equal(rows[0], GAP, 'the first row at the top');
+  rows.forEach((y, r) => {
+    const row = placed.filter(p => Math.round(p.y) === y);
+    assert.equal(Math.min(...row.map(p => Math.round(p.x))), GAP, `row ${r + 1} starts at the left`);
+    if (r > 0) {
+      const above = placed.filter(p => Math.round(p.y) === rows[r - 1]);
+      assert.equal(y, Math.round(Math.max(...above.map(p => p.y + p.height)) + GAP), `row ${r + 1} right under the one above`);
+    }
+  });
 });
