@@ -1,6 +1,7 @@
 <script>
+  import { scrollKeepingAnchor, zoomTargetAfterWheel, easedScale, wheelPixels } from '../utils/canvasZoom.js';
   import { onMenuEvent, onRightRelease } from '../utils/rightPress.js';
-  import { createEventDispatcher, onMount } from 'svelte';
+  import { createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
   import { setCanvasScale, setCanvasRef } from '../canvasState.js';
   import ModeBackground from '../components/ModeBackground.svelte';
   import { MIN_CANVAS_WIDTH, MIN_ZOOM, MAX_ZOOM, getInitialCanvasScale, canvasExtent } from '../utils/canvasFit.js';
@@ -50,7 +51,6 @@
   const BLOCK_MARGIN_RIGHT = 5;
   const MOBILE_BREAKPOINT = 1024;
   const BLOCK_MARGIN_BOTTOM = 20;
-  const WHEEL_ZOOM_SENSITIVITY = 0.0015;
 
   // Worked out here rather than passed in, the same way Single Note does it —
   // a wallpaper can differ between a phone and a desktop, and the mode that
@@ -170,6 +170,7 @@
   }
 
   function fitToViewport() {
+    zoomTarget = null;
     if (!canvasRef) return;
     scale = getInitialScale();
     canvasRef.scrollLeft = 0;
@@ -195,12 +196,9 @@
     const rect = canvasRef.getBoundingClientRect();
     const anchorX = (lastMidpoint?.x ?? newMidpoint.x) - rect.left;
     const anchorY = (lastMidpoint?.y ?? newMidpoint.y) - rect.top;
-    const contentX = (canvasRef.scrollLeft + anchorX) / oldScale;
-    const contentY = (canvasRef.scrollTop + anchorY) / oldScale;
-
-    scale = nextScale;
-    canvasRef.scrollLeft = Math.max(0, contentX * scale - anchorX);
-    canvasRef.scrollTop = Math.max(0, contentY * scale - anchorY);
+    // Follows the fingers, so no glide; the scroll still waits for the new size.
+    zoomTarget = null;
+    zoomTo(nextScale, anchorX, anchorY);
 
     lastDistance = newDistance;
     lastMidpoint = newMidpoint;
@@ -261,21 +259,40 @@
 
     if (event.cancelable) event.preventDefault();
 
-    const oldScale = scale;
-    const zoomFactor = Math.exp(-event.deltaY * WHEEL_ZOOM_SENSITIVITY);
-    const nextScale = Math.max(getMinAllowedScale(), Math.min(MAX_ZOOM, oldScale * zoomFactor));
-
-    if (nextScale === oldScale) return;
-
+    // Where the zoom is headed; it glides there a part of the way each frame
+    // (utils/canvasZoom.js).
     const rect = canvasRef.getBoundingClientRect();
-    const anchorX = event.clientX - rect.left;
-    const anchorY = event.clientY - rect.top;
-    const contentX = (canvasRef.scrollLeft + anchorX) / oldScale;
-    const contentY = (canvasRef.scrollTop + anchorY) / oldScale;
+    zoomAnchor = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    zoomTarget = zoomTargetAfterWheel(zoomTarget ?? scale, wheelPixels(event), { min: getMinAllowedScale(), max: MAX_ZOOM });
+    if (!zoomFrame) zoomFrame = requestAnimationFrame(glideZoom);
+  }
 
-    scale = nextScale;
-    canvasRef.scrollLeft = Math.max(0, contentX * scale - anchorX);
-    canvasRef.scrollTop = Math.max(0, contentY * scale - anchorY);
+  let zoomTarget = null;
+  let zoomAnchor = { x: 0, y: 0 };
+  let zoomFrame = 0;
+  onDestroy(() => { if (zoomFrame) cancelAnimationFrame(zoomFrame); zoomFrame = 0; zoomTarget = null; });
+  async function glideZoom() {
+    if (!canvasRef || zoomTarget == null) { zoomFrame = 0; zoomTarget = null; return; }
+    await zoomTo(easedScale(scale, zoomTarget), zoomAnchor.x, zoomAnchor.y);
+    if (zoomTarget == null || scale === zoomTarget) { zoomFrame = 0; zoomTarget = null; return; }
+    zoomFrame = requestAnimationFrame(glideZoom);
+  }
+
+  /**
+   * The zoom set to `next`, the point under (`anchorX`, `anchorY`) kept where
+   * it is. The scroll is set once the board has its new size: set before, it
+   * was cut short at the old size's edge, and the view jumped.
+   */
+  async function zoomTo(next, anchorX, anchorY) {
+    if (!canvasRef || next === scale) return;
+    const { left, top } = scrollKeepingAnchor({
+      scrollLeft: canvasRef.scrollLeft, scrollTop: canvasRef.scrollTop, anchorX, anchorY, from: scale, to: next
+    });
+    scale = next;
+    await tick();
+    if (!canvasRef) return;
+    canvasRef.scrollLeft = left;
+    canvasRef.scrollTop = top;
   }
 
 
@@ -324,6 +341,7 @@
     if (event.ctrlKey && event.button === 1) {
       if (event.cancelable) event.preventDefault();
       // Reset to the deterministic screen-based home zoom (same as first mount)
+      zoomTarget = null;
       if (canvasRef) {
         scale = getInitialScale();
         canvasRef.scrollLeft = 0;
