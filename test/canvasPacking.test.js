@@ -96,7 +96,7 @@ test('pictures are never made smaller than the floor', () => {
   const items = Array.from({ length: 40 }, () => picture(700, 700));
   const { placed } = placeGroup({ view: VIEW, existing: [], items });
   const floor = Math.min(VIEW.width, VIEW.height) / 4;
-  for (const p of placed) assert.ok(p.height - 30 >= floor - 0.5, 'not too small');
+  for (const p of placed) assert.ok(Math.sqrt(p.width * (p.height - 30)) >= floor - 0.5, 'not too small');
   noOverlaps(placed);
 });
 
@@ -189,4 +189,46 @@ test('a bigger size puts fewer in view, and the rest just past it', () => {
 test('the best fit says what size it chose, so the slider can start there', () => {
   const { pictureHeight } = placeGroup({ view: VIEW, existing: [], items: [picture(700, 700), picture(900, 600)] });
   assert.ok(pictureHeight > 0);
+});
+
+// Sora, 2026-12-09, on staging b16: "if there's not enough place on the
+// second line to put the other it put's it after the view on the screen when
+// it should still put the other line after the one before. also ... the
+// algorithm should try for different heights on blocks to try and get the
+// most in the view ... right now it's all one line is each block is the same
+// height."
+
+test('when a row has no room, the next row still starts right under the row before, even past the view', () => {
+  const items = Array.from({ length: 7 }, (_, i) => picture(i % 2 ? 1000 : 700, 700));
+  const { placed } = placeGroup({ view: VIEW, existing: [], items, pictureHeight: pictureHeightFor(0.8, VIEW) });
+  const rows = [...new Set(placed.map(p => Math.round(p.y)))].sort((a, b) => a - b);
+  assert.ok(rows.length >= 3, 'more rows than fit');
+  for (let r = 1; r < rows.length; r++) {
+    const above = placed.filter(p => Math.round(p.y) === rows[r - 1]);
+    assert.equal(rows[r], Math.round(Math.max(...above.map(p => p.y + p.height)) + GAP), `row ${r + 1} right under row ${r}`);
+  }
+});
+
+test('rows take different heights, each filling the width, to get the most in view', () => {
+  const items = [picture(1600, 500), picture(1600, 500), picture(500, 800), picture(500, 800), picture(500, 800), picture(800, 800)];
+  const { placed, outside } = placeGroup({ view: VIEW, existing: [], items });
+  assert.deepEqual(outside, [], 'all in view');
+  const rows = [...new Set(placed.map(p => Math.round(p.y)))];
+  const heights = new Set(rows.map(y => Math.round(placed.find(p => Math.round(p.y) === y).height)));
+  assert.ok(heights.size > 1, 'not one height for every row');
+  for (const y of rows) {
+    const row = placed.filter(p => Math.round(p.y) === y);
+    assert.equal(new Set(row.map(p => Math.round(p.height))).size, 1, 'one height within a row');
+  }
+  const used = placed.reduce((sum, p) => sum + p.width * p.height, 0);
+  assert.ok(used / (VIEW.width * VIEW.height) > 0.7, `fills the view (${Math.round(100 * used / (VIEW.width * VIEW.height))}%)`);
+});
+
+test('no row is ever wider than the view', () => {
+  const items = Array.from({ length: 30 }, (_, i) => (i % 2 ? picture(1128, 635) : picture(416, 740)));
+  for (const pictureHeight of [null, pictureHeightFor(0, VIEW), pictureHeightFor(0.5, VIEW), pictureHeightFor(1, VIEW)]) {
+    const { placed } = placeGroup({ view: VIEW, existing: [], items, pictureHeight });
+    for (const p of placed) assert.ok(p.x + p.width <= VIEW.width - GAP + 0.5, `past the right edge at ${pictureHeight}`);
+    noOverlaps(placed);
+  }
 });

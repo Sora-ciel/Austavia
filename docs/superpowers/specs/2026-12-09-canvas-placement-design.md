@@ -299,3 +299,22 @@ their position too"), and "it should start from the last chosen".
   chosen, stays one Undo step.
 - The size last chosen is kept on this device: it is how this device lays
   pictures out, not something somebody made.
+
+## After staging b16: gallery rows
+
+Sora, 2026-12-09: "if there's not enough place on the second line to put the
+other it put's it after the view on the screen when it should still put the
+other line after the one before. also ... the algorithm should try for
+different heights on blocks to try and get the most in the view".
+
+- On an empty view, pictures go in gallery rows: each row is scaled to fill
+  the width exactly, so rows have their own heights; the last row keeps the
+  height aimed for. Every height from the floor up is tried, in each order,
+  and the one that keeps the most in view, covering the most of it, wins.
+  The slider sets the height rows aim for.
+- Rows follow each other with one gap, past the bottom of the view if they
+  must; with blocks in view, what does not fit starts right under what is
+  there, not at the bottom of the view.
+- The floor is now on a picture's size (the side of a square of its area):
+  two wide pictures side by side are short but easy to make out, and a
+  floor on height kept them apart.

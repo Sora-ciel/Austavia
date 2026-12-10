@@ -28,7 +28,11 @@ export const GAP = 4;
 /** A picture's largest size: 94% of the view, as pictures have opened since 2025. */
 const FIT = 0.94;
 
-/** A picture is never shorter than this share of the view's shorter side. */
+/**
+ * A picture's size -- the side of a square of the same area -- is never under
+ * this share of the view's shorter side. Its size, not its height: a wide
+ * picture may be short and still easy to make out (staging b16).
+ */
 const FLOOR_SHARE = 0.25;
 
 const ORDERS = [
@@ -157,6 +161,103 @@ function packRows(region, obstacles, sizes, gap, { skip = false } = {}) {
   return out;
 }
 
+/**
+ * Pictures in gallery rows (Sora, 2026-12-09, staging b16: "try for
+ * different heights on blocks to try and get the most in the view"): each
+ * row is scaled so it fills the width exactly, so a row of wide pictures is
+ * shorter and a row of narrow ones taller; the last row keeps the height
+ * aimed for rather than being stretched. Rows follow each other with one
+ * gap, past the bottom of the view if they must ("it should still put the
+ * other line after the one before").
+ *
+ * `aim` is the content height rows aim for; a row is never under `floor`
+ * nor over `tallest`. Returns spots in the order of `entries`, and how far
+ * down the rows go.
+ */
+function galleryRows(entries, region, gap, aim, { floor, tallest }) {
+  const left = region.x + gap;
+  const avail = region.width - 2 * gap;
+  const aspect = e => e.item.width / Math.max(1, e.item.height - e.item.header);
+  // The lowest a row may be: where its narrowest picture reaches the floor
+  // (a picture's size, FLOOR_SHARE).
+  const lowest = list => Math.max(...list.map(e => floor / Math.sqrt(aspect(e))));
+  const rows = [];
+  let row = [];
+  let sum = 0;
+  for (const e of entries) {
+    const a = aspect(e);
+    // Aimed at, but never under the floor of what the row would hold.
+    const target = Math.max(aim, lowest([...row, e]));
+    const widthWith = (sum + a) * target + row.length * gap;
+    if (row.length && widthWith > avail) {
+      // Taking it in makes the row shorter than aimed, leaving it out makes
+      // the row taller: whichever is nearer the aim, and never under the floor.
+      const withIt = (avail - row.length * gap) / (sum + a);
+      const without = (avail - (row.length - 1) * gap) / sum;
+      if (withIt >= lowest([...row, e]) && Math.abs(withIt - target) <= Math.abs(without - target)) {
+        row.push(e); sum += a;
+        rows.push({ row, sum, full: true });
+        row = []; sum = 0;
+        continue;
+      }
+      rows.push({ row, sum, full: true });
+      row = []; sum = 0;
+    }
+    row.push(e); sum += a;
+  }
+  if (row.length) rows.push({ row, sum, full: false });
+
+  const spots = new Map();
+  let y = region.y + gap;
+  for (const { row: r, sum: total, full } of rows) {
+    const fill = (avail - (r.length - 1) * gap) / total;
+    // A full row is exactly as wide as the view; the last one keeps the
+    // height aimed at, and neither is ever wider than the view.
+    const h = full ? Math.min(tallest, fill) : Math.min(tallest, fill, Math.max(aim, lowest(r)));
+    let x = left;
+    let header = 0;
+    for (const e of r) {
+      const w = aspect(e) * h;
+      spots.set(e, { x, y, width: w, height: h + e.item.header });
+      header = Math.max(header, e.item.header);
+      x += w + gap;
+    }
+    y += h + header + gap;
+  }
+  return { spots: entries.map(e => spots.get(e)), bottom: y - gap };
+}
+
+/**
+ * The gallery for an empty view: a height chosen (the slider), or the one
+ * that fills the view best -- every height from the floor up is tried, in
+ * every order, and the arrangement that keeps the most in view, covering the
+ * most of it, wins.
+ */
+function bestGallery(entries, view, gap, chosen) {
+  const header = Math.max(0, ...entries.map(e => e.item.header));
+  const floor = Math.min(view.width, view.height) * FLOOR_SHARE;
+  const tallest = Math.max(floor, view.height * FIT - header);
+  const limits = { floor, tallest };
+  const bottom = view.y + view.height - gap;
+  const judge = layout => {
+    const inside = layout.spots.filter(r => r.y + r.height <= bottom + 1e-6);
+    return { inside: inside.length, area: inside.reduce((sum, r) => sum + r.width * r.height, 0) };
+  };
+  let best = null;
+  for (const order of ORDERS) {
+    const ordered = entries.slice().sort(order);
+    const aims = chosen ? [chosen] : Array.from({ length: 48 }, (_, i) => floor * Math.pow(tallest / floor, i / 47));
+    for (const aim of aims) {
+      const layout = galleryRows(ordered, view, gap, aim, limits);
+      const score = judge(layout);
+      const better = !best || score.inside > best.score.inside ||
+        (score.inside === best.score.inside && score.area > best.score.area * 1.001);
+      if (better) best = { score, ordered, layout, aim };
+    }
+  }
+  return best;
+}
+
 /** The scales a group of pictures may take: [floor, largest]. */
 function scaleRange(items, view) {
   const floor = Math.min(view.width, view.height) * FLOOR_SHARE;
@@ -166,9 +267,8 @@ function scaleRange(items, view) {
     if (!item.scales) continue;
     const content = Math.max(1, item.height - item.header);
     hi = Math.min(hi, (view.width * FIT) / item.width, (view.height * FIT - item.header) / content);
-    // The floor is on a picture's height: pictures sit in rows, and a tall
-    // narrow one is still easy to make out when it is thin.
-    lo = Math.max(lo, floor / content);
+    // The floor is on a picture's size (FLOOR_SHARE).
+    lo = Math.max(lo, floor / Math.sqrt(item.width * content));
   }
   if (hi === Infinity) return { lo: 1, hi: 1 };
   hi = Math.max(hi, 1e-3);
@@ -251,6 +351,16 @@ export function placeGroup({ view, existing = [], items: given, gap = GAP, pictu
   const inView = all.filter(r => touches(r, view));
   const entries = items.map((item, index) => ({ item, index }));
 
+  // An empty view and only pictures: gallery rows from its upper left.
+  if (!inView.length && items.every(i => i.scales)) {
+    const gallery = bestGallery(entries.map(e => ({ ...e, item: given[e.index] })), view, gap, pictureHeight > 0 ? pictureHeight : null);
+    const placed = new Array(items.length).fill(null);
+    gallery.ordered.forEach((e, i) => { placed[e.index] = gallery.layout.spots[i]; });
+    const bottom = view.y + view.height - gap;
+    const outside = placed.map((r, i) => (r.y + r.height > bottom + 1e-6 ? i : -1)).filter(i => i >= 0);
+    return { placed, outside, outsideBox: outside.length ? boxOf(outside.map(i => placed[i])) : null, pictureHeight: gallery.aim };
+  }
+
   // In view: for each order, which fit at the floor, then how large those
   // can go. The order that puts the most in view wins, then the larger
   // scale, then the one nearer the upper left, then the order as added.
@@ -284,7 +394,9 @@ export function placeGroup({ view, existing = [], items: given, gap = GAP, pictu
   const here = [...inView, ...placed.filter(Boolean)];
   const columns = here.filter(r => r.x < view.x + view.width && r.x + r.width > view.x);
   const rows = here.filter(r => r.y < view.y + view.height && r.y + r.height > view.y);
-  const belowY = Math.max(view.y + view.height, ...columns.map(r => r.y + r.height));
+  // Right under what is there, even inside the view: the next row follows
+  // the one before (Sora, 2026-12-09, staging b16).
+  const belowY = columns.length ? Math.max(...columns.map(r => r.y + r.height)) : view.y + view.height;
   const rightX = Math.max(view.x + view.width, ...rows.map(r => r.x + r.width));
   const below = belowY - (view.y + view.height / 2) <= rightX - (view.x + view.width / 2);
   const region = below
