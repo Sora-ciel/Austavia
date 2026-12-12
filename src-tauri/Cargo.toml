@@ -35,8 +35,3 @@ tauri-plugin-single-instance = "2"
 # (src/popup_input.rs). The same GTK the window library is built on.
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
-
-# wry vendored to set WebKit's memory pressure limit (src-tauri/vendor/wry,
-# web_context.rs, AUSTAVIA_MEMORY_LIMIT); PENDING 3b, 2026-12-12.
-[patch.crates-io]
-wry = { path = "vendor/wry" }

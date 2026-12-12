@@ -1601,16 +1601,19 @@ speculatively — wait for a report that says so.
     (wry/src/webkitgtk/web_context.rs), so it means patching wry
     (webkit2gtk-rs 2.0.1 has the binding behind feature `v2_34`).
     Confirm before patching.
-  - **Staging b21, 2026-12-12** (no copies, the memory switch): two plain
-    runs, then `AUSTAVIA_MEMORY_LIMIT=1` (terminal confirmed "limit set to
-    8192 MB"). Sora: "one slow no flash and one fast with flashes" --
-    believed to be plain = fast + flashes, raised limit = slow + no
-    flashes; **to confirm which was which**. If so, the flash is WebKit's
-    memory pressure handler dropping decoded pictures, and the raised limit
-    trades it for slow scrolling -- not a fix by itself. The way out is the
-    folder holding less: find what fills the ~700-900MB (picture blobs held
-    by utils/pictureStore.js, data URLs in the folder state, decoded
-    originals) before choosing.
+  - **Staging b21, 2026-12-12** (no copies, a switch raising WebKit's memory
+    limit, AUSTAVIA_MEMORY_LIMIT): after the first mixed run, 2048, 3072,
+    4096 and 8192 MB were all fast, and Sora: "honestly i don't think it's
+    the problem firefox and brave works very well on the app". The switch
+    and the vendored wry were taken out again (one run of 4096 also ended
+    in `free(): corrupted unsorted chunks` on closing).
+  - **Direction, 2026-12-12: a Chromium engine for the Linux app.** Sora:
+    "we probably should think of using things closer to them for the linux
+    packaging". Tauri's CEF runtime (tauri-runtime-cef) is alpha and Tauri 3
+    only (v3.tauri.app/develop/cef): GTK 4, libcef bundled under
+    /usr/share/<product>, hundreds of MB bigger, ~1 GB download at first
+    build. The fallback is Electron for the Linux build only (the native
+    side is small: ~1,000 lines of Rust, 8 commands). Not decided.
   - **A reproduction, not yet working**: tools/flash-repro/ (flash.py drives
     WebKitGTK on Xephyr :9 against `npm run dev`, drops N 4000x3000 photos,
     scrolls, grabs the screen each frame and counts frames where the
