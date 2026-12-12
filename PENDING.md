@@ -968,6 +968,7 @@ list below with what was observed.
 
 | Shipped | What to look for |
 | --- | --- |
+| staging b21 | **The memory test again, without the picture copies** (2026-12-12). b19's copies are gone, so scrolling should be as fast as b18. Then the same two runs as b20: `arial-staging`, close it, `AUSTAVIA_MEMORY_LIMIT=1 arial-staging`. Only the first flashes: the memory limit is the fix. Both flash: ruled out. |
 | staging b20 | **A test for the flashing, not a fix** (2026-12-12). wry is vendored (src-tauri/vendor/wry) so WebKit's memory pressure limit can be raised. Off unless launched with it: `arial-staging` as usual, then close it and `AUSTAVIA_MEMORY_LIMIT=1 arial-staging` (the terminal says `austavia: WebKit memory limit set to 8192 MB`). Scroll the folder that flashes in each. If only the second stops flashing, make it the default on Linux; if both flash, the memory handler is ruled out (PENDING 3b). |
 | staging b19 | **Pictures that do not flash out while scrolling** (2026-12-10). The Linux app, a Canvas with as many pictures as made them flash before: scroll -- they stay. Zoom in on a picture: after a moment it is as sharp as before (the copy grows with the zoom, up to the original). Double-click opens the picture full size, sharp. A cropped picture looks as before. |
 | staging b18 | **Storage warning once, size bar stays** (2026-12-10). On an account nearly full: the warning shows once; Dismiss, quit and reopen: it stays away. Free some space, fill it again: it comes back. Drop several pictures, then open and close panels in the controls while the size bar is up: the bar stays; pressing the Canvas still puts it away. |
@@ -1571,11 +1572,16 @@ speculatively — wait for a report that says so.
     `AUSTAVIA_WAYLAND=1`, `WEBKIT_SKIA_ENABLE_CPU_RENDERING=1`. So not the
     drawing path, and not tiles falling behind (with compositing off there
     are no tiles, and it still flashed).
-  - **Ruled out: the size of each picture.** Staging b19 shows every picture
-    from a copy the size it is drawn (utils/displayCopy.js,
-    utils/displayCopies.js, ImgBlock); Sora saw the copies in the app and it
-    flashed "as much". The copies stay: they are lighter and sharp when
-    zoomed, but they are not the fix.
+  - **Ruled out: the size of each picture.** Staging b19 showed every
+    picture from a copy the size it is drawn; Sora saw the copies in the app
+    and it flashed "as much". Worse, the copies made scrolling slow in the
+    Linux app (b20 slow both ways; back on b18, "FAST AND flashes again",
+    2026-12-12): each copy decodes the full photo on the main thread, which
+    is slow in WebKitGTK, at every opening of the folder. A count in
+    WebKitGTK showed no loop (12 photos, 24 copies, none while idle or
+    scrolling). Taken out again in staging b21 (reverting 1cf2a3f); do not
+    try it again on the main thread -- if ever, in a worker, and only with
+    proof it changes the flashing.
   - **Not off-screen unloading**: the Canvas never unmounts blocks (no
     virtualising, no content-visibility on blocks; only TipTap uses it).
   - **Cache model** is WEB_BROWSER (WebKitGTK 2.52's default; wry 0.52.1
