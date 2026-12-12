@@ -1608,13 +1608,21 @@ speculatively — wait for a report that says so.
     the problem firefox and brave works very well on the app". The switch
     and the vendored wry were taken out again (one run of 4096 also ended
     in `free(): corrupted unsorted chunks` on closing).
-  - **Direction, 2026-12-12: a Chromium engine for the Linux app.** Sora:
-    "we probably should think of using things closer to them for the linux
-    packaging". Tauri's CEF runtime (tauri-runtime-cef) is alpha and Tauri 3
-    only (v3.tauri.app/develop/cef): GTK 4, libcef bundled under
-    /usr/share/<product>, hundreds of MB bigger, ~1 GB download at first
-    build. The fallback is Electron for the Linux build only (the native
-    side is small: ~1,000 lines of Rust, 8 commands). Not decided.
+  - **Decided, 2026-12-12: the Linux app moves to Electron.** Sora: "we'll
+    go for chromium", then, against a Linux-only Tauri 3 alpha (Windows must
+    not move to an alpha: it has no problem): "let's just go to electron why
+    all this work?". Windows stays on Tauri 2 and WebView2, the phone on
+    Capacitor. The Linux .deb becomes an Electron shell round the same web
+    app. Owed in it -- what src-tauri does today, ~1,000 lines of Rust,
+    8 commands: the audio server (audio_server.rs, serve_audio), dropped
+    files (file_drops.rs, read_dropped_file), the sign-in window
+    (sign_in_window.rs, open_sign_in_window), links in the browser
+    (external_links.rs, open_in_browser), the pop-up input area
+    (popup_input.rs, set_popup_input_area), the speed bench (bench.rs),
+    temp blobs, local http, one app open at a time, the KDE title bar,
+    staging and production builds. The second desktop shell is a copy kept
+    on purpose; say so where the web app chooses between them. Next: a
+    design (docs/superpowers/specs), then build.
   - **Ruled out, 2026-12-12: decoding.** `decoding="sync"` on the picture
     block (staging b22) still flashed, in the app and in GNOME Web; taken
     out. GNOME Web (Epiphany, the same WebKitGTK) shows it too, and Windows
