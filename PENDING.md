@@ -1601,6 +1601,16 @@ speculatively — wait for a report that says so.
     (wry/src/webkitgtk/web_context.rs), so it means patching wry
     (webkit2gtk-rs 2.0.1 has the binding behind feature `v2_34`).
     Confirm before patching.
+  - **Staging b21, 2026-12-12** (no copies, the memory switch): two plain
+    runs, then `AUSTAVIA_MEMORY_LIMIT=1` (terminal confirmed "limit set to
+    8192 MB"). Sora: "one slow no flash and one fast with flashes" --
+    believed to be plain = fast + flashes, raised limit = slow + no
+    flashes; **to confirm which was which**. If so, the flash is WebKit's
+    memory pressure handler dropping decoded pictures, and the raised limit
+    trades it for slow scrolling -- not a fix by itself. The way out is the
+    folder holding less: find what fills the ~700-900MB (picture blobs held
+    by utils/pictureStore.js, data URLs in the folder state, decoded
+    originals) before choosing.
   - **A reproduction, not yet working**: tools/flash-repro/ (flash.py drives
     WebKitGTK on Xephyr :9 against `npm run dev`, drops N 4000x3000 photos,
     scrolls, grabs the screen each frame and counts frames where the
