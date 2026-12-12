@@ -1,5 +1,6 @@
 <script>
   import { scrollKeepingAnchor, zoomTargetAfterWheel, easedScale, wheelPixels } from '../utils/canvasZoom.js';
+  import { scrollTargetAfterWheel, glidedScroll } from '../utils/canvasScroll.js';
   import { onMenuEvent, onRightRelease } from '../utils/rightPress.js';
   import { createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
   import { setCanvasScale, setCanvasRef } from '../canvasState.js';
@@ -171,6 +172,7 @@
 
   function fitToViewport() {
     zoomTarget = null;
+    stopScrollGlide();
     if (!canvasRef) return;
     scale = getInitialScale();
     canvasRef.scrollLeft = 0;
@@ -198,6 +200,7 @@
     const anchorY = (lastMidpoint?.y ?? newMidpoint.y) - rect.top;
     // Follows the fingers, so no glide; the scroll still waits for the new size.
     zoomTarget = null;
+    stopScrollGlide();
     zoomTo(nextScale, anchorX, anchorY);
 
     lastDistance = newDistance;
@@ -237,8 +240,10 @@
       // there is nothing under the pointer to protect the canvas from.
       if (canvasMustTakeWheel(found)) {
         if (event.cancelable) event.preventDefault();
-        if (canScrollVertically) canvasRef.scrollTop += event.deltaY;
-        if (canScrollHorizontally) canvasRef.scrollLeft += event.deltaX;
+        glideBy(
+          canScrollHorizontally ? wheelPixels({ deltaY: event.deltaX, deltaMode: event.deltaMode }) : 0,
+          canScrollVertically ? wheelPixels(event) : 0
+        );
         return;
       }
 
@@ -246,18 +251,18 @@
       if (!hasSingleScrollableAxis) return;
 
       if (event.cancelable) event.preventDefault();
-      const scrollDelta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+      const scrollDelta = Math.abs(event.deltaY) >= Math.abs(event.deltaX)
+        ? wheelPixels(event)
+        : wheelPixels({ deltaY: event.deltaX, deltaMode: event.deltaMode });
 
-      if (canScrollVertically) {
-        canvasRef.scrollTop += scrollDelta;
-      } else if (canScrollHorizontally) {
-        canvasRef.scrollLeft += scrollDelta;
-      }
+      if (canScrollVertically) glideBy(0, scrollDelta);
+      else if (canScrollHorizontally) glideBy(scrollDelta, 0);
 
       return;
     }
 
     if (event.cancelable) event.preventDefault();
+    stopScrollGlide();
 
     // Where the zoom is headed; it glides there a part of the way each frame
     // (utils/canvasZoom.js).
@@ -266,6 +271,52 @@
     zoomTarget = zoomTargetAfterWheel(zoomTarget ?? scale, wheelPixels(event), { min: getMinAllowedScale(), max: MAX_ZOOM });
     if (!zoomFrame) zoomFrame = requestAnimationFrame(glideZoom);
   }
+
+  // Where the Canvas's own wheel scrolling is headed; the view glides there a
+  // share of the way each frame instead of jumping a notch at once (asked
+  // 2026-12-12, "can we have it not being jumpy"; utils/canvasScroll.js). The
+  // position is kept here as a fraction, since the element rounds scrollTop.
+  // Asked for less motion, it moves at once as before.
+  let scrollTarget = null;
+  let scrollAt = null;
+  let scrollFrame = 0;
+  const reducedMotion = () =>
+    typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function glideBy(dx, dy) {
+    if (!canvasRef) return;
+    if (reducedMotion()) {
+      canvasRef.scrollLeft += dx;
+      canvasRef.scrollTop += dy;
+      return;
+    }
+    if (!scrollTarget) {
+      scrollAt = { left: canvasRef.scrollLeft, top: canvasRef.scrollTop };
+      scrollTarget = { ...scrollAt };
+    }
+    scrollTarget = {
+      left: scrollTargetAfterWheel(scrollTarget.left, dx, { max: canvasRef.scrollWidth - canvasRef.clientWidth }),
+      top: scrollTargetAfterWheel(scrollTarget.top, dy, { max: canvasRef.scrollHeight - canvasRef.clientHeight })
+    };
+    if (!scrollFrame) scrollFrame = requestAnimationFrame(glideScroll);
+  }
+  function glideScroll() {
+    if (!canvasRef || !scrollTarget) return stopScrollGlide();
+    scrollAt = {
+      left: glidedScroll(scrollAt.left, scrollTarget.left),
+      top: glidedScroll(scrollAt.top, scrollTarget.top)
+    };
+    canvasRef.scrollLeft = scrollAt.left;
+    canvasRef.scrollTop = scrollAt.top;
+    if (scrollAt.left === scrollTarget.left && scrollAt.top === scrollTarget.top) return stopScrollGlide();
+    scrollFrame = requestAnimationFrame(glideScroll);
+  }
+  function stopScrollGlide() {
+    if (scrollFrame) cancelAnimationFrame(scrollFrame);
+    scrollFrame = 0;
+    scrollTarget = null;
+    scrollAt = null;
+  }
+  onDestroy(stopScrollGlide);
 
   let zoomTarget = null;
   let zoomAnchor = { x: 0, y: 0 };
