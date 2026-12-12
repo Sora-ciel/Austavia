@@ -1615,6 +1615,13 @@ speculatively — wait for a report that says so.
     /usr/share/<product>, hundreds of MB bigger, ~1 GB download at first
     build. The fallback is Electron for the Linux build only (the native
     side is small: ~1,000 lines of Rust, 8 commands). Not decided.
+  - **Ruled out, 2026-12-12: decoding.** `decoding="sync"` on the picture
+    block (staging b22) still flashed, in the app and in GNOME Web; taken
+    out. GNOME Web (Epiphany, the same WebKitGTK) shows it too, and Windows
+    (WebView2) and the phone (Android WebView) never do -- Sora: "it's only
+    linux". It is WebKitGTK's own; Chromium is the likely way out (above).
+    Fast runs flashed and slow ones did not in every build, whatever the
+    memory limit.
   - **A reproduction, not yet working**: tools/flash-repro/ (flash.py drives
     WebKitGTK on Xephyr :9 against `npm run dev`, drops N 4000x3000 photos,
     scrolls, grabs the screen each frame and counts frames where the

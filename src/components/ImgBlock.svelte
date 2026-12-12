@@ -239,13 +239,8 @@
       {:else}
         <!-- svelte-ignore a11y-click-events-have-key-events -->
         <!-- svelte-ignore a11y-no-static-element-interactions -->
-        <!-- decoding="sync": drawn only once decoded. WebKitGTK decodes a large
-             picture in the background and draws the frame without it, which
-             flashed pictures out while scrolling in the Linux app (PENDING
-             3b; fast runs flashed, slow ones did not). Staging b22 tests it. -->
         <img
           src={mediaSrc}
-          decoding="sync"
           alt=""
           class:clickable={true}
           class:hidden-under-crop={showCrop}
