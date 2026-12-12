@@ -37,9 +37,11 @@
  * timeline cannot go backwards is better than one that does not play.
  */
 
+import { isLinuxApp } from './linuxApp.js';
+
 /** `server` on the Linux desktop app, `blob` everywhere else. */
 export function audioAddressMethod({ isTauri = false, userAgent = '' } = {}) {
-  if (isTauri && /Linux/i.test(userAgent) && !/Android/i.test(userAgent)) return 'server';
+  if (isLinuxApp({ isTauri, userAgent })) return 'server';
   return 'blob';
 }
 

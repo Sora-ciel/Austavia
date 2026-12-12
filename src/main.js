@@ -3,6 +3,7 @@ import './app.css'
 import { installIdleScrollbars } from './utils/idleScrollbar.js'
 import { installKeyboardCaret } from './utils/keyboardCaret.js'
 import { installScrollFrames } from './utils/scrollFrames.js'
+import { runningAsLinuxApp } from './utils/linuxApp.js'
 
 // Every scrollbar shows only while its scroller is scrolling.
 installIdleScrollbars()
@@ -10,6 +11,9 @@ installIdleScrollbars()
 installKeyboardCaret()
 // Every scroll timed, for "Copy diagnostics" (utils/scrollFrames.js).
 installScrollFrames()
+// The Linux app gives picture blocks a layer of their own, so pictures do
+// not flash out while scrolling (utils/linuxApp.js, BlockShell.svelte).
+if (runningAsLinuxApp()) document.documentElement.classList.add('linux-app')
 
 // The same page opens as the app, or -- with ?popup=clock -- as one of the
 // small always-on-top windows for a clock block's timer or alarm on the

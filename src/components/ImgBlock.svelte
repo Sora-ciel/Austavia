@@ -198,6 +198,7 @@
   {canvasScale}
   {placement}
   label="image"
+  className="picture-block"
   minWidth={50}
   aspect={aspectRatio}
   fields={{ src }}

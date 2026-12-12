@@ -403,6 +403,16 @@
   .note.moving {
     will-change: transform;
   }
+  /* The Linux app only: a picture block keeps its layer at rest too. Off a
+     layer, WebKitGTK flashed pictures out while scrolling a Canvas full of
+     them; on one, as every block was in the 2026-11-17 build, it does not
+     (asked 2026-12-12, "make the linux version go to that slow but no flash
+     thing"; PENDING 3b). Pictures only, so writing stays sharp when zoomed;
+     a picture may soften a little when zoomed far in. Windows and the phone
+     never flashed (utils/linuxApp.js). */
+  :global(html.linux-app) .note:global(.picture-block) {
+    will-change: transform;
+  }
   .note.focused {
     outline: 2px solid var(--block-focus-outline, rgba(110, 168, 255, 0.85));
     box-shadow: var(--block-focus-shadow, 0 0 0 2px rgba(110, 168, 255, 0.35), 0 0 12px rgba(110, 168, 255, 0.5));
