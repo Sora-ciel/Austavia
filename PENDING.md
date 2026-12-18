@@ -19,9 +19,6 @@ each off in the commit that lands it.
    package that was used for the install (.deb / setup .exe), on the site a
    refresh when there is a new version. "Have it work automatically and have
    the right link every update, so that it's a work I only do once."
-2. **Scrollbars long enough to grab.** Playlist mode on the phone first: a
-   minimum thumb length, so it can be dragged; then every scrollbar in every
-   mode.
 3. **Backgrounds: three, not two.** A folder can apparently hold three
    backgrounds (computer, tablet, phone) where Sora expected two. Find out what
    decides which one shows, then decide.
@@ -1021,6 +1018,7 @@ list below with what was observed.
 
 | Shipped | What to look for |
 | --- | --- |
+| next | **A scrollbar that can be held on the phone** (2026-12-17): in Playlist mode with a long library, and in any other list, scroll a little, then hold the bar at the right edge (it stays 1.2s) and drag: half way down is half way through, the bottom is the end; never shorter than a fingertip; the system's own thin bar no longer shows. On a computer the thumb is never shorter than 48px. |
 | 0.8.703 | **Full release** (2026-12-13), everything in the staging rows below (b7 to b24, 0.8.702). On the real phone and PC, production Austavia: type in a long note with dividers and pictures on the phone (no pauses); open a folder with old picture blocks on both (they show); scroll a picture folder on Linux (no flashing, glides); a `>> ` arrow made on one device shows open/closed the same on the other. austavia.app's diagnostics say 0.8.703. |
 | staging b24 | **The Canvas scroll glides** (2026-12-12, on b23: "the scrolling is jumpy"). Where the Canvas takes the wheel itself -- only one way to scroll, as a column of picture rows, or over a block that is not focused -- each notch glided over a few frames instead of jumping; quick notches add up. Everywhere, not only Linux. If Linux is still jumpy, it is the picture layers costing frames, and Sora's call stands: keep it as b23 on Linux. **Seen on Linux 2026-12-12: "a lot better".** Goes to everyone with the next full release (not yet). |
 | staging b23 | **Linux: picture blocks on a layer of their own, for now** (2026-12-12, "make the linux version go to that slow but no flash thing", as the installed Austavia of 2026-11-17). Linux app only: scroll the folder that flashes -- no flashes, maybe slower. Zoom in: writing stays sharp; a picture may be a little soft when zoomed far in. Windows and the phone unchanged. The lasting fix is Electron (PENDING 3b). If pictures still flash, it is the layers of the other blocks too: give them back to every block on Linux. |

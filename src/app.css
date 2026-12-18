@@ -148,9 +148,51 @@ textarea::placeholder {
   border-radius: 8px;
   border: 2px solid var(--sb-track, transparent);
   background-clip: padding-box;
+  /* Never shorter than can be held (asked 2026-12-17; utils/touchScrollbar.js
+     is the same rule on a touch screen). */
+  min-height: 48px;
+  min-width: 48px;
 }
 *::-webkit-scrollbar-corner {
   background: var(--sb-track, transparent);
+}
+
+/* On a touch screen the system's scrollbar cannot be held, so it is hidden
+   and one handle of our own stands in for it over whichever scroller is
+   being scrolled (utils/touchScrollbar.js). It is the scroller's own
+   --sb-thumb, passed on as --touch-thumb. */
+html.touch-scrollbars * {
+  scrollbar-width: none;
+}
+html.touch-scrollbars *::-webkit-scrollbar {
+  display: none;
+}
+.touch-scrollbar {
+  position: fixed;
+  z-index: 2147483000;
+  touch-action: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s;
+}
+.touch-scrollbar.shown {
+  opacity: 1;
+  pointer-events: auto;
+  transition: none;
+}
+.touch-scrollbar::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 2px;
+  width: 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--touch-thumb, var(--app-text)) 55%, transparent);
+}
+.touch-scrollbar.held::after {
+  width: 7px;
+  background: var(--touch-thumb, var(--app-text));
 }
 
 

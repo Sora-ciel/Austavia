@@ -1,12 +1,15 @@
 import { mount } from 'svelte'
 import './app.css'
 import { installIdleScrollbars } from './utils/idleScrollbar.js'
+import { installTouchScrollbar } from './utils/touchScrollbar.js'
 import { installKeyboardCaret } from './utils/keyboardCaret.js'
 import { installScrollFrames } from './utils/scrollFrames.js'
 import { runningAsLinuxApp } from './utils/linuxApp.js'
 
 // Every scrollbar shows only while its scroller is scrolling.
 installIdleScrollbars()
+// On a touch screen, one scrollbar that can be held, never too short to.
+installTouchScrollbar()
 // On a phone, putting the keyboard away takes the caret with it.
 installKeyboardCaret()
 // Every scroll timed, for "Copy diagnostics" (utils/scrollFrames.js).
