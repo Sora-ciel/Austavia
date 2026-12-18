@@ -172,7 +172,7 @@
     STORAGE_KEY as SHUFFLE_PATH_KEY,
     EMPTY as EMPTY_SHUFFLE
   } from './utils/shuffleHistory.js';
-  import { steadyWallpaperHeight, isTyping, keyboardIsUp } from './utils/wallpaperViewport.js';
+  import { steadyWallpaperHeight, isTyping, keyboardIsUp, barStepsAside } from './utils/wallpaperViewport.js';
   import { screenshotFileName, canCopyImage, deliveryMessage, captureScale, screenScale, listScale, listCaptureHeight, withinTime, CAPTURE_DEADLINES, SCREENSHOT_EVENT } from './utils/screenshotDelivery.js';
   import { playerClickAction } from './utils/playerClicks.js';
   import { pasteKind, plainTextAsHtml, pasteIsForWriting, isMiddleClickPaste } from './utils/pasteIntent.js';
@@ -1218,6 +1218,9 @@
    * utils/wallpaperViewport.js.
    */
   let keyboardOpen = false;
+  // Whether the bar steps aside for it: not while the writing is in the bar,
+  // as the folder's name is (utils/wallpaperViewport.js barStepsAside).
+  let barAside = false;
 
   function measureWallpaperBox() {
     if (typeof window === 'undefined') return;
@@ -1238,6 +1241,10 @@
       heldHeight: wallpaperHeight,
       height,
       typing: isTyping(document.activeElement)
+    });
+    barAside = barStepsAside({
+      keyboardUp: keyboardOpen,
+      typingInBar: Boolean(document.activeElement?.closest?.('.app > .controls'))
     });
   }
 
@@ -9163,7 +9170,7 @@ ${failures.length} could not be uploaded: ${failures.map(f => f.fileName).join('
 
 <div
   class="app"
-  class:keyboard-up={keyboardOpen}
+  class:keyboard-up={barAside}
   class:on-phone={onPhone}
   class:phone-bar-bottom={onPhone && controlsLayout.phone === 'bottom'}
   class:phone-bar-top={barAtTop}

@@ -110,3 +110,17 @@ export function keyboardIsUp({ heldHeight = 0, height = 0, typing = false } = {}
 
   return held - now > KEYBOARD_MIN_BITE;
 }
+
+/**
+ * Whether the phone's bar at the bottom steps aside for the keyboard.
+ *
+ * It does while writing in a mode, so the keyboard and the writing have the
+ * screen. It does not while the writing is in the bar itself -- the folder's
+ * name, in the Menu: hiding the bar took the field with it, and the keyboard
+ * went away before a letter was typed (reported 2026-12-17: "Rename the
+ * folder: on touch put the keyboard up then remove it before writing
+ * anything or clicking out"). App.svelte carries it out.
+ */
+export function barStepsAside({ keyboardUp = false, typingInBar = false } = {}) {
+  return Boolean(keyboardUp) && !typingInBar;
+}

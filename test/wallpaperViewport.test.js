@@ -104,3 +104,21 @@ test('nothing measured yet is not a keyboard', () => {
   assert.equal(keyboardIsUp({ heldHeight: 800, height: 0, typing: true }), false);
   assert.equal(keyboardIsUp(), false);
 });
+
+// Asked 2026-12-17, a bug: "Rename the folder: on touch, the keyboard comes up
+// then goes away before writing anything or clicking out." The name is in the
+// Menu, inside the bar, and the bar stepped aside for the keyboard -- taking
+// the field being written in with it, and so the keyboard too.
+import { barStepsAside } from '../src/utils/wallpaperViewport.js';
+
+test('the bar steps aside for the keyboard while writing in a mode', () => {
+  assert.equal(barStepsAside({ keyboardUp: true, typingInBar: false }), true);
+});
+
+test('renaming the folder on a phone keeps the bar, so the keyboard stays', () => {
+  assert.equal(barStepsAside({ keyboardUp: true, typingInBar: true }), false);
+});
+
+test('no keyboard, the bar stays', () => {
+  assert.equal(barStepsAside({ keyboardUp: false, typingInBar: false }), false);
+});

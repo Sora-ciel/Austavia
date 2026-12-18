@@ -22,8 +22,6 @@ each off in the commit that lands it.
 3. **Backgrounds: three, not two.** A folder can apparently hold three
    backgrounds (computer, tablet, phone) where Sora expected two. Find out what
    decides which one shows, then decide.
-4. **Renaming a folder on touch:** the keyboard comes up and goes away again
-   before anything is typed or anything outside is pressed.
 5. **Tasks: Enter commits, Shift+Enter is a new line**, everywhere a task is
    written or rewritten, so the keyboard alone gets you out of a task. On the
    phone, a button that does what Enter does (otherwise a new line would always
@@ -1015,6 +1013,7 @@ list below with what was observed.
 
 | Shipped | What to look for |
 | --- | --- |
+| next | **Renaming a folder on the phone** (2026-12-17): Menu, tap the folder's name: the keyboard comes up and stays, the bar stays above it, type a name and press Enter. Writing in a mode still moves the bar out of the keyboard's way. |
 | next | **Selecting words in a task on the phone** (2026-12-17): double-click a task to write in it, then double tap a word: the word is selected with copy/paste, the task's settings do not open. The same in "Add a task…". A hold on a task that is not being written still opens its settings. |
 | next | **A scrollbar that can be held on the phone** (2026-12-17): in Playlist mode with a long library, and in any other list, scroll a little, then hold the bar at the right edge (it stays 1.2s) and drag: half way down is half way through, the bottom is the end; never shorter than a fingertip; the system's own thin bar no longer shows. On a computer the thumb is never shorter than 48px. |
 | 0.8.703 | **Full release** (2026-12-13), everything in the staging rows below (b7 to b24, 0.8.702). On the real phone and PC, production Austavia: type in a long note with dividers and pictures on the phone (no pauses); open a folder with old picture blocks on both (they show); scroll a picture folder on Linux (no flashing, glides); a `>> ` arrow made on one device shows open/closed the same on the other. austavia.app's diagnostics say 0.8.703. |
