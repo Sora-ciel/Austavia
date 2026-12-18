@@ -9,6 +9,59 @@ phone is several times worse for anything about layout or serialising.
 
 ---
 
+## Sora's list, 2026-12-17
+
+Asked in one message; Sora's words kept close so the intent survives. Cross
+each off in the commit that lands it.
+
+1. **Update from inside the app.** "A space where you can click to update for
+   the device's version of the app": the APK on Android, on a computer the
+   package that was used for the install (.deb / setup .exe), on the site a
+   refresh when there is a new version. "Have it work automatically and have
+   the right link every update, so that it's a work I only do once."
+2. **Scrollbars long enough to grab.** Playlist mode on the phone first: a
+   minimum thumb length, so it can be dragged; then every scrollbar in every
+   mode.
+3. **Backgrounds: three, not two.** A folder can apparently hold three
+   backgrounds (computer, tablet, phone) where Sora expected two. Find out what
+   decides which one shows, then decide.
+4. **Renaming a folder on touch:** the keyboard comes up and goes away again
+   before anything is typed or anything outside is pressed.
+5. **Tasks: Enter commits, Shift+Enter is a new line**, everywhere a task is
+   written or rewritten, so the keyboard alone gets you out of a task. On the
+   phone, a button that does what Enter does (otherwise a new line would always
+   take you out of the task).
+6. **Crop a background picture** with the crop part pictures already use, to
+   choose what shows.
+7. **Calendar:**
+   - the hours zoom in further; the last zoom is kept on the device, while it
+     still opens around the current hour;
+   - the edge you drag to change a time block's time is slightly larger;
+   - a new block starts a little above where you press, so you do not have to
+     aim at the exact edge of the block before it (and open or move it
+     instead);
+   - if a block ends within 15 minutes above where you press, the new one
+     starts right after it; further than that, where you pressed.
+8. **Canvas: room past the last block.** With Shift+scroll or the right
+   button, the right-most (and bottom-most) block can be brought to the middle:
+   the Canvas counts as a screen larger to the right and below, "or more
+   simply 1920 pixels".
+9. **Task mode, bug:** once a task is focused, a double tap in its writing is
+   taken as presses and opens the task's settings pop-up, so text cannot be
+   selected. The same in the field for adding a new task.
+10. **Picture sync, probable bug:** on a synced account, a folder whose
+    background picture has not been given its address yet does not show the
+    background on the other device.
+11. **Page mode on a computer:** blocks can be moved in editing mode, and the
+    editing dots sit on the left, not the right, everywhere (phone too).
+12. **Newcomer pages instead of a newcomer folder:** a pop-up page as wide as
+    the mode, with Skip and Next in its bottom-right corner, in categories
+    (modes, layout settings, themes ...). It does not stop you changing mode or
+    opening settings: in a mode it shows the default folder, in settings the
+    page stays. Opened again from where the newcomer folder is in Settings, and
+    that is said early in the introduction. It uses the guide's writing and
+    screenshots already made.
+
 ## Bloat, measured 2026-11-21
 
 Asked: "check if our app is bloated ... if we reuse things but have them in
