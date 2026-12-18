@@ -1,6 +1,8 @@
 <script>
   // A card scrolls inside only once focused; otherwise the notes scroll
   // (asked 2026-11-16, utils/modeWheel.js).
+  import { taskKey, linesToFit, touchScreen, releaseWriting } from '../utils/taskEnter.js';
+  import TaskDoneButton from '../components/TaskDoneButton.svelte';
   import { modeWheel } from '../utils/modeWheel.js';
   import { modeTextColor as modeTextColorFor } from '../utils/modeSurface.js';
   import ModeWallpaper from '../components/ModeWallpaper.svelte';
@@ -541,8 +543,10 @@
     newTaskTextByBlock[block.id] = '';
   }
 
+  // Enter adds, Shift+Enter is a new line; on a phone Enter is a new line
+  // and Add adds (utils/taskEnter.js, asked 2026-12-17).
   function handleAddTaskKeydown(event, block) {
-    if (event.key !== 'Enter') return;
+    if (taskKey(event, { touch: touchScreen() }) !== 'commit') return;
     event.preventDefault();
     addTask(block);
   }
@@ -577,13 +581,19 @@
 
   function cancelEditTask() { editingTaskId = null; editText = ''; }
 
+  // Taken before the editor sees it: Enter keeps the task, Shift+Enter is a
+  // new line, Escape puts it back; on a phone Enter is a new line and Done
+  // keeps it (utils/taskEnter.js, asked 2026-12-17).
   function handleEditKeydown(event, block) {
-    // Enter belongs to the editor now that a task can run to several lines.
-    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-      event.preventDefault();
-      commitEditTask(block);
-    }
-    else if (event.key === 'Escape') { event.preventDefault(); cancelEditTask(); }
+    const action = taskKey(event, { touch: touchScreen() });
+    if (!action) return;
+    event.preventDefault();
+    event.stopPropagation();
+    // Kept by letting go of the writing: the editor sends what was typed
+    // in the last moments on its blur, then keeps the task (on:blur).
+    // Kept directly as well, should the focus already be elsewhere.
+    if (action === 'commit') { releaseWriting(event.currentTarget); commitEditTask(block); }
+    else cancelEditTask();
   }
 
 
@@ -881,9 +891,19 @@ input[type="text"] {
   box-sizing: border-box;
 }
 
-.task-add-row input[type="text"] {
+.task-add-row textarea {
   flex: 1 1 auto;
   margin-top: 0;
+  width: 100%;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--text) 22%, transparent);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.35;
+  /* One line per line written (utils/taskEnter.js). */
+  resize: none;
 }
 
 .task-add-row button {
@@ -1222,15 +1242,15 @@ input[type="text"] {
           {:else if block.type === 'task'}
             <div class="task-list-title">{block.title || 'Task List'}</div>
             <div class="task-add-row" role="presentation" data-focus-guard on:touchstart|stopPropagation on:contextmenu|stopPropagation>
-              <input
-                type="text"
+              <textarea
                 placeholder="Add task"
+                rows={linesToFit(newTaskTextByBlock[block.id])}
                 value={newTaskTextByBlock[block.id] || ''}
                 on:input={(e) => (newTaskTextByBlock[block.id] = e.target.value)}
                 on:keydown={(e) => handleAddTaskKeydown(e, block)}
                 on:focus={() => ensureFocus(block.id)}
                 data-focus-guard
-              />
+              ></textarea>
               <button data-focus-guard on:click|stopPropagation={() => addTask(block)}>Add</button>
             </div>
             <div class="task-list">
@@ -1283,7 +1303,8 @@ input[type="text"] {
                           class="task-editor"
                           data-focus-guard
                           on:click|stopPropagation
-                          on:keydown|stopPropagation={(e) => handleEditKeydown(e, block)}
+                          on:keydown|capture={(e) => handleEditKeydown(e, block)}
+                          on:keydown|stopPropagation
                         >
                           <TipTapEditor
                             content={editText}
@@ -1293,6 +1314,7 @@ input[type="text"] {
                             on:change={(e) => (editText = e.detail)}
                             on:blur={() => commitEditTask(block)}
                           />
+                          <TaskDoneButton on:done={() => commitEditTask(block)} />
                         </div>
                       {:else}
                         <span

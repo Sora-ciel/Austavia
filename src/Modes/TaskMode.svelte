@@ -1,4 +1,6 @@
 <script>
+  import { taskKey, linesToFit, touchScreen, releaseWriting } from '../utils/taskEnter.js';
+  import TaskDoneButton from '../components/TaskDoneButton.svelte';
   import { menuBelongsToText } from '../utils/textPress.js';
   import { modeTextColor as modeTextColorFor } from '../utils/modeSurface.js';
   import ModeWallpaper from '../components/ModeWallpaper.svelte';
@@ -267,8 +269,10 @@
     if (id) changeTask(id, t => removeGoal(t));
   }
 
+  // Enter adds, Shift+Enter is a new line; on a phone Enter is a new line
+  // and the + button adds (utils/taskEnter.js, asked 2026-12-17).
   function handleKeydown(e) {
-    if (e.key === 'Enter') { e.preventDefault(); addTask(); }
+    if (taskKey(e, { touch: touchScreen() }) === 'commit') { e.preventDefault(); addTask(); }
   }
 
   // The open list's tab, pressed again, becomes its name to type into
@@ -389,11 +393,20 @@
 
   function cancelEditTask() { editingTaskId = null; editText = ''; }
 
+  // Taken before the editor sees it, so Enter keeps the task rather than
+  // starting a paragraph: Enter keeps, Shift+Enter is a new line, Escape puts
+  // it back; on a phone Enter is a new line and Done keeps it
+  // (utils/taskEnter.js, asked 2026-12-17). Clicking away keeps it too.
   function handleEditKeydown(e) {
-    // Enter belongs to the editor now that a task can be several lines.
-    // Ctrl/Cmd+Enter commits, Escape cancels, and clicking away commits.
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); commitEditTask(); }
-    else if (e.key === 'Escape') { e.preventDefault(); cancelEditTask(); }
+    const action = taskKey(e, { touch: touchScreen() });
+    if (!action) return;
+    e.preventDefault();
+    e.stopPropagation();
+    // Kept by letting go of the writing: the editor sends what was typed
+    // in the last moments on its blur, then keeps the task (on:blur).
+    // Kept directly as well, should the focus already be elsewhere.
+    if (action === 'commit') { releaseWriting(e.currentTarget); commitEditTask(); }
+    else cancelEditTask();
   }
 
 
@@ -793,6 +806,10 @@
     color: var(--text, var(--mode-text-color, inherit));
     font-family: var(--block-body-font, inherit);
     font-size: 1rem;
+    /* A text area, one line per line written (utils/taskEnter.js). */
+    resize: none;
+    line-height: 1.35;
+    overflow-y: auto;
   }
   .add-input::placeholder { color: var(--text, var(--mode-text-color, inherit)); opacity: 0.45; }
 
@@ -969,7 +986,8 @@
                         <div
                           class="task-editor"
                           on:click|stopPropagation
-                          on:keydown|stopPropagation={handleEditKeydown}
+                          on:keydown|capture={handleEditKeydown}
+                          on:keydown|stopPropagation
                         >
                           <TipTapEditor
                             bind:this={taskEditorRef}
@@ -980,6 +998,7 @@
                             on:change={(e) => (editText = e.detail)}
                             on:blur={commitEditTask}
                           />
+                          <TaskDoneButton on:done={commitEditTask} />
                         </div>
                       {:else}
                         <span
@@ -1063,7 +1082,8 @@
                           <div
                             class="task-editor"
                             on:click|stopPropagation
-                            on:keydown|stopPropagation={handleEditKeydown}
+                            on:keydown|capture={handleEditKeydown}
+                            on:keydown|stopPropagation
                           >
                             <TipTapEditor
                               bind:this={taskEditorRef}
@@ -1074,6 +1094,7 @@
                               on:change={(e) => (editText = e.detail)}
                               on:blur={commitEditTask}
                             />
+                            <TaskDoneButton on:done={commitEditTask} />
                           </div>
                         {:else}
                           <span
@@ -1114,14 +1135,14 @@
         on:click={toggleDirection}
         title={addDirection === 'above' ? 'Adding at top' : 'Adding at bottom'}
       >{addDirection === 'above' ? '↑' : '↓'}</button>
-      <input
+      <textarea
         class="add-input"
-        type="text"
+        rows={linesToFit(newTaskText)}
         bind:value={newTaskText}
         on:keydown={handleKeydown}
         on:paste={handleNewTaskPaste}
         placeholder="Add a task…"
-      />
+      ></textarea>
       <button class="add-btn" on:click={addTask} aria-label="Add task">＋</button>
     </div>
   {:else}

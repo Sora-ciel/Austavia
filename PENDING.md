@@ -22,10 +22,6 @@ each off in the commit that lands it.
 3. **Backgrounds: three, not two.** A folder can apparently hold three
    backgrounds (computer, tablet, phone) where Sora expected two. Find out what
    decides which one shows, then decide.
-5. **Tasks: Enter commits, Shift+Enter is a new line**, everywhere a task is
-   written or rewritten, so the keyboard alone gets you out of a task. On the
-   phone, a button that does what Enter does (otherwise a new line would always
-   take you out of the task).
 6. **Crop a background picture** with the crop part pictures already use, to
    choose what shows.
 7. **Calendar:**
@@ -1013,6 +1009,7 @@ list below with what was observed.
 
 | Shipped | What to look for |
 | --- | --- |
+| next | **Enter in tasks** (2026-12-17), in Task mode, a task block on the Canvas and Simple Note: on a computer, Enter keeps a task being rewritten and adds a new one, Shift+Enter is a new line, Escape puts a rewrite back. On the phone, Enter is a new line; Done under a task being rewritten keeps it, the + / Add button adds a new one. The new task field grows a line per line written. |
 | next | **Renaming a folder on the phone** (2026-12-17): Menu, tap the folder's name: the keyboard comes up and stays, the bar stays above it, type a name and press Enter. Writing in a mode still moves the bar out of the keyboard's way. |
 | next | **Selecting words in a task on the phone** (2026-12-17): double-click a task to write in it, then double tap a word: the word is selected with copy/paste, the task's settings do not open. The same in "Add a task…". A hold on a task that is not being written still opens its settings. |
 | next | **A scrollbar that can be held on the phone** (2026-12-17): in Playlist mode with a long library, and in any other list, scroll a little, then hold the bar at the right edge (it stays 1.2s) and drag: half way down is half way through, the bottom is the end; never shorter than a fingertip; the system's own thin bar no longer shows. On a computer the thumb is never shorter than 48px. |

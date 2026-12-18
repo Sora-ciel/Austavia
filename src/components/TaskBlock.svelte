@@ -1,4 +1,6 @@
 <script>
+  import { taskKey, linesToFit, touchScreen, releaseWriting } from '../utils/taskEnter.js';
+  import TaskDoneButton from './TaskDoneButton.svelte';
   import { menuBelongsToText } from '../utils/textPress.js';
   import MarkdownIt from 'markdown-it';
   import { sanitizeRichText, looksLikeHtml } from '../utils/sanitizeRichText.js';
@@ -92,8 +94,10 @@
     updateTasks(tasks.filter(task => task.id !== taskId), { pushToHistory: true });
   }
 
+  // Enter adds, Shift+Enter is a new line; on a phone Enter is a new line
+  // and Add adds (utils/taskEnter.js, asked 2026-12-17).
   function handleAddTaskKeydown(event) {
-    if (event.key !== 'Enter') return;
+    if (taskKey(event, { touch: touchScreen() }) !== 'commit') return;
     event.preventDefault();
     addTask();
   }
@@ -199,10 +203,19 @@
 
   function cancelEditTask() { editingTaskId = null; editText = ''; }
 
+  // Taken before the editor sees it: Enter keeps the task, Shift+Enter is a
+  // new line, Escape puts it back; on a phone Enter is a new line and Done
+  // keeps it (utils/taskEnter.js, asked 2026-12-17).
   function handleEditKeydown(e) {
-    // Enter belongs to the editor now that a task can run to several lines.
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); commitEditTask(); }
-    else if (e.key === 'Escape') { e.preventDefault(); cancelEditTask(); }
+    const action = taskKey(e, { touch: touchScreen() });
+    if (!action) return;
+    e.preventDefault();
+    e.stopPropagation();
+    // Kept by letting go of the writing: the editor sends what was typed
+    // in the last moments on its blur, then keeps the task (on:blur).
+    // Kept directly as well, should the focus already be elsewhere.
+    if (action === 'commit') { releaseWriting(e.currentTarget); commitEditTask(); }
+    else cancelEditTask();
   }
 
 
@@ -231,8 +244,11 @@
     gap: 6px;
   }
 
-  .task-input input {
+  .task-input textarea {
     flex: 1 1 auto;
+    resize: none;
+    line-height: 1.35;
+    font: inherit;
     border: 1px solid var(--text);
     border-radius: 8px;
     background: transparent;
@@ -240,7 +256,7 @@
     padding: 6px 8px;
   }
 
-  .task-input input::placeholder{
+  .task-input textarea::placeholder{
     color: var(--text);
   }
 
@@ -411,13 +427,13 @@
       <div class="page-task-title">{title || 'Task List'}</div>
     {/if}
     <div class="task-input">
-      <input
-        type="text"
+      <textarea
+        rows={linesToFit(newTaskText)}
         bind:value={newTaskText}
         on:keydown={handleAddTaskKeydown}
         placeholder="add task"
         data-focus-guard
-      />
+      ></textarea>
       <button on:click={addTask} data-focus-guard>Add</button>
     </div>
     <ul class="task-list" bind:this={listEl}>
@@ -470,7 +486,8 @@
                 class="task-editor"
                 data-focus-guard
                 on:click|stopPropagation
-                on:keydown|stopPropagation={handleEditKeydown}
+                on:keydown|capture={handleEditKeydown}
+                on:keydown|stopPropagation
               >
                 <TipTapEditor
                   content={editText}
@@ -480,6 +497,7 @@
                   on:change={(e) => (editText = e.detail)}
                   on:blur={commitEditTask}
                 />
+                <TaskDoneButton on:done={commitEditTask} />
               </div>
             {:else}
               <!-- svelte-ignore a11y-click-events-have-key-events -->
