@@ -228,3 +228,42 @@ test('on a phone a time block opens as a page; on a computer as the small editor
   assert.equal(eventEditorAsPage({ width: 844, height: 390, coarse: true }), true);
   assert.equal(eventEditorAsPage({ width: 1440, height: 900, coarse: false }), false);
 });
+
+// Asked 2026-12-17, and wanted -- not an accident: "when adding blocks of
+// time ... generally add a new block a bit higher than where you click, since
+// if a block ends just where you want to get your next one you don't want to
+// aim for exactly where the new block would start, or you might open the
+// other block instead or change its time. And if there's already a block
+// around the 15 minutes you're aiming, it creates the next block just after,
+// upward to an extent of 15 min. After that the block just creates itself at
+// a space." Also: "being able to zoom a bit more the hours".
+
+test('a new block starts a little above where the finger presses', () => {
+  // Pressed at 10:22: the block starts at 10:15, not 10:22 or 10:30.
+  assert.equal(clickedSlot(10 * 60 + 22).start, 10 * 60 + 15);
+  // Pressed a little past the hour: the hour -- even at 10:16, where the
+  // quarter hour under the finger (10:15) would put its top right at the finger.
+  assert.equal(clickedSlot(10 * 60 + 12).start, 10 * 60);
+  assert.equal(clickedSlot(10 * 60 + 16).start, 10 * 60);
+});
+
+test('pressed just under a block, the new one starts where that block ends', () => {
+  const before = [{ start: 9 * 60, end: 10 * 60 + 20 }];
+  assert.deepEqual(clickedSlot(10 * 60 + 30, before), { start: 10 * 60 + 20, end: 11 * 60 + 20 });
+  assert.equal(clickedSlot(10 * 60 + 35, before).start, 10 * 60 + 20);
+});
+
+test('more than 15 minutes under a block, the new one starts where it was pressed', () => {
+  const before = [{ start: 9 * 60, end: 10 * 60 }];
+  assert.equal(clickedSlot(10 * 60 + 40, before).start, 10 * 60 + 30);
+});
+
+test('a block lower down the day does not pull a new one down to it', () => {
+  const later = [{ start: 11 * 60, end: 12 * 60 }];
+  assert.equal(clickedSlot(10 * 60 + 22, later).start, 10 * 60 + 15);
+});
+
+test('the hours zoom further than before', async () => {
+  const { MAX_HOUR } = await import('../src/utils/calendarView.js');
+  assert.ok(MAX_HOUR >= 360, `an hour can be ${MAX_HOUR}px tall`);
+});

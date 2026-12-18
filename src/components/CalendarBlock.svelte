@@ -205,7 +205,9 @@
     if (!g) return;
     if (g.kind === 'make') {
       if (g.pointerType === 'touch' && g.moved) { draft = null; return; }
-      const slot = draft || clickedSlot(g.from);
+      // A little above the press, or right after a block ending just above
+      // it (clickedSlot, asked 2026-12-17).
+      const slot = draft || clickedSlot(g.from, eventsOn(events, g.dayKey).timed);
       draft = null;
       const made = { id: newId(), date: g.dayKey, start: slot.start, end: slot.end, title: '', color: nextColor };
       save([...events, made]);
@@ -950,11 +952,13 @@
     white-space: nowrap;
   }
 
+  /* 10px, slightly larger than the 6px they were, so a block's time is
+     easier to take hold of (asked 2026-12-17). */
   .cal-edge {
     position: absolute;
     left: 0;
     right: 0;
-    height: 6px;
+    height: 10px;
     cursor: ns-resize;
   }
 

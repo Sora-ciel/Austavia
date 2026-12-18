@@ -14,7 +14,8 @@
 export const HOUR_KEY = 'austavia.calendar.hourHeight';
 export const VIEW_KEY = 'austavia.calendar.view';
 export const MIN_HOUR = 24;
-export const MAX_HOUR = 200;
+// 360 since 2026-12-17: "being able to zoom a bit more the hours" (was 200).
+export const MAX_HOUR = 360;
 export const DEFAULT_HOUR = { big: 64, block: 44 };
 export const VIEWS = ['day', 'week'];
 

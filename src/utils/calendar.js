@@ -254,8 +254,32 @@ export function layoutDay(timed) {
 }
 
 /** The block a click on an empty spot makes: an hour, from the quarter hour clicked, kept within the day. */
-export function clickedSlot(minutes) {
-  const start = Math.min(Math.floor(clampMinutes(minutes) / 15) * 15, DAY_MINUTES - CLICK_LENGTH);
+/**
+ * A new block's place, from where the day was pressed: a clean hour, starting
+ * a little above the finger (AIM_LIFT, to the nearest quarter hour), and if a
+ * block ends within REACH_UP above the press, right where it ends.
+ *
+ * Asked 2026-12-17: "generally add a new block a bit higher than where you
+ * click, since if a block ends just where you want to get your next one you
+ * don't want to aim for exactly where the new block would start, or you might
+ * open the other block instead or change its time. And if there's already a
+ * block around the 15 minutes you're aiming, it creates the next block just
+ * after, upward to an extent of 15 min. After that the block just creates
+ * itself at a space." `before` is the day's blocks, as { start, end }.
+ */
+export const AIM_LIFT = 10;
+export const REACH_UP = 15;
+
+export function clickedSlot(minutes, before = []) {
+  const pressed = clampMinutes(minutes);
+  let start = Math.max(0, Math.round((pressed - AIM_LIFT) / 15) * 15);
+  let nearestEnd = -1;
+  for (const block of Array.isArray(before) ? before : []) {
+    const end = Number(block?.end);
+    if (end <= pressed && pressed - end <= REACH_UP && end > nearestEnd) nearestEnd = end;
+  }
+  if (nearestEnd >= 0) start = nearestEnd;
+  start = Math.min(start, DAY_MINUTES - CLICK_LENGTH);
   return { start, end: start + CLICK_LENGTH };
 }
 

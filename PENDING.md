@@ -24,15 +24,6 @@ each off in the commit that lands it.
    decides which one shows, then decide.
 6. **Crop a background picture** with the crop part pictures already use, to
    choose what shows.
-7. **Calendar:**
-   - the hours zoom in further; the last zoom is kept on the device, while it
-     still opens around the current hour;
-   - the edge you drag to change a time block's time is slightly larger;
-   - a new block starts a little above where you press, so you do not have to
-     aim at the exact edge of the block before it (and open or move it
-     instead);
-   - if a block ends within 15 minutes above where you press, the new one
-     starts right after it; further than that, where you pressed.
 10. **Picture sync, probable bug:** on a synced account, a folder whose
     background picture has not been given its address yet does not show the
     background on the other device.
@@ -1005,6 +996,7 @@ list below with what was observed.
 
 | Shipped | What to look for |
 | --- | --- |
+| next | **Calendar** (2026-12-17): Ctrl+wheel or a pinch makes an hour up to 360px tall (was 200), kept on the device, and it still opens around now. A block's top and bottom edges are 10px to take hold of (were 6px). Press under a block that ends within 15 minutes above: the new block starts where it ends; further down, it starts a little above the finger (10 minutes up, to the quarter hour). |
 | next | **Room past the last block on the Canvas** (2026-12-17): Shift + wheel (or the right button) takes the right-most block to the middle of the screen and past; the wheel takes the lowest one to the middle. Every wheel scroll on the Canvas glides now, both ways, on every device: check it does not feel slow on a touchpad, and that a block that is not focused still never scrolls itself. |
 | next | **Enter in tasks** (2026-12-17), in Task mode, a task block on the Canvas and Simple Note: on a computer, Enter keeps a task being rewritten and adds a new one, Shift+Enter is a new line, Escape puts a rewrite back. On the phone, Enter is a new line; Done under a task being rewritten keeps it, the + / Add button adds a new one. The new task field grows a line per line written. |
 | next | **Renaming a folder on the phone** (2026-12-17): Menu, tap the folder's name: the keyboard comes up and stays, the bar stays above it, type a name and press Enter. Writing in a mode still moves the bar out of the keyboard's way. |
