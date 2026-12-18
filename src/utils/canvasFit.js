@@ -40,6 +40,15 @@ export function getOpeningViewportBox() {
 }
 
 /**
+ * Room past the last block: a screen's worth to the right and below, so the
+ * right-most or lowest block can be brought to the middle with Shift + wheel
+ * or the right button (asked 2026-12-17: "the canvas is considered bigger to
+ * the right and below by the equivalent of a screen, or more simply 1920
+ * pixels"). In canvas units, a 1920 x 1080 screen.
+ */
+export const CANVAS_ROOM = { right: 1920, bottom: 1080 };
+
+/**
  * How big the board is for the blocks on it, and how far its content is moved
  * sideways: `{ width, height, offsetX }`.
  *
@@ -66,7 +75,9 @@ export function canvasExtent(blocks, {
   marginRight = 0,
   marginBottom = 0,
   minWidth = MIN_CANVAS_WIDTH,
-  minHeight = 0
+  minHeight = 0,
+  roomRight = 0,
+  roomBottom = 0
 } = {}) {
   if (!Array.isArray(blocks) || blocks.length === 0) {
     return { width: minWidth, height: minHeight, offsetX: 0 };
@@ -85,8 +96,8 @@ export function canvasExtent(blocks, {
   }
   const offsetX = marginLeft + Math.max(0, -minX);
   return {
-    width: Math.max(minWidth, maxX + offsetX + marginRight),
-    height: Math.max(minHeight, maxY + marginBottom),
+    width: Math.max(minWidth, maxX + offsetX + marginRight + roomRight),
+    height: Math.max(minHeight, maxY + marginBottom + roomBottom),
     offsetX
   };
 }

@@ -33,10 +33,6 @@ each off in the commit that lands it.
      instead);
    - if a block ends within 15 minutes above where you press, the new one
      starts right after it; further than that, where you pressed.
-8. **Canvas: room past the last block.** With Shift+scroll or the right
-   button, the right-most (and bottom-most) block can be brought to the middle:
-   the Canvas counts as a screen larger to the right and below, "or more
-   simply 1920 pixels".
 10. **Picture sync, probable bug:** on a synced account, a folder whose
     background picture has not been given its address yet does not show the
     background on the other device.
@@ -1009,6 +1005,7 @@ list below with what was observed.
 
 | Shipped | What to look for |
 | --- | --- |
+| next | **Room past the last block on the Canvas** (2026-12-17): Shift + wheel (or the right button) takes the right-most block to the middle of the screen and past; the wheel takes the lowest one to the middle. Every wheel scroll on the Canvas glides now, both ways, on every device: check it does not feel slow on a touchpad, and that a block that is not focused still never scrolls itself. |
 | next | **Enter in tasks** (2026-12-17), in Task mode, a task block on the Canvas and Simple Note: on a computer, Enter keeps a task being rewritten and adds a new one, Shift+Enter is a new line, Escape puts a rewrite back. On the phone, Enter is a new line; Done under a task being rewritten keeps it, the + / Add button adds a new one. The new task field grows a line per line written. |
 | next | **Renaming a folder on the phone** (2026-12-17): Menu, tap the folder's name: the keyboard comes up and stays, the bar stays above it, type a name and press Enter. Writing in a mode still moves the bar out of the keyboard's way. |
 | next | **Selecting words in a task on the phone** (2026-12-17): double-click a task to write in it, then double tap a word: the word is selected with copy/paste, the task's settings do not open. The same in "Add a task…". A hold on a task that is not being written still opens its settings. |

@@ -38,3 +38,31 @@ test('going up glides up', () => {
   const next = glidedScroll(500, 400);
   assert.ok(next < 500 && next > 400);
 });
+
+// Asked 2026-12-17: with a screen of room past the last block, a canvas with
+// blocks scrolls both ways, and "with shift scroll or right click" the
+// right-most block can be brought to the middle. The wheel still glides.
+import { wheelGlide } from '../src/utils/canvasScroll.js';
+
+const turn = (more = {}) => ({ deltaX: 0, deltaY: 100, deltaMode: 0, shiftKey: false, ...more });
+
+test('on a canvas that scrolls both ways, the wheel goes down', () => {
+  assert.deepEqual(wheelGlide(turn(), { x: true, y: true }), { dx: 0, dy: 100 });
+});
+
+test('Shift + wheel goes sideways, toward the right-most block', () => {
+  assert.deepEqual(wheelGlide(turn({ shiftKey: true }), { x: true, y: true }), { dx: 100, dy: 0 });
+});
+
+test('a sideways swipe goes sideways', () => {
+  assert.deepEqual(wheelGlide(turn({ deltaX: 40, deltaY: 0 }), { x: true, y: true }), { dx: 40, dy: 0 });
+});
+
+test('a canvas that scrolls one way only takes the wheel that way, whichever way it turns', () => {
+  assert.deepEqual(wheelGlide(turn(), { x: true, y: false }), { dx: 100, dy: 0 });
+  assert.deepEqual(wheelGlide(turn({ deltaX: 30, deltaY: 0 }), { x: false, y: true }), { dx: 0, dy: 30 });
+});
+
+test('nothing to scroll, nothing taken', () => {
+  assert.equal(wheelGlide(turn(), { x: false, y: false }), null);
+});

@@ -1,11 +1,11 @@
 <script>
   import { scrollKeepingAnchor, zoomTargetAfterWheel, easedScale, wheelPixels } from '../utils/canvasZoom.js';
-  import { scrollTargetAfterWheel, glidedScroll } from '../utils/canvasScroll.js';
+  import { scrollTargetAfterWheel, glidedScroll, wheelGlide } from '../utils/canvasScroll.js';
   import { onMenuEvent, onRightRelease } from '../utils/rightPress.js';
   import { createEventDispatcher, onMount, onDestroy, tick } from 'svelte';
   import { setCanvasScale, setCanvasRef } from '../canvasState.js';
   import ModeBackground from '../components/ModeBackground.svelte';
-  import { MIN_CANVAS_WIDTH, MIN_ZOOM, MAX_ZOOM, getInitialCanvasScale, canvasExtent } from '../utils/canvasFit.js';
+  import { MIN_CANVAS_WIDTH, MIN_ZOOM, MAX_ZOOM, getInitialCanvasScale, canvasExtent, CANVAS_ROOM } from '../utils/canvasFit.js';
   import { htmlToText as htmlToPlainText } from '../utils/htmlToText.js';
   import Block from '../components/Block.svelte';
   import { galleryOf } from '../utils/gallery.js';
@@ -146,7 +146,10 @@
       marginRight: margins.right,
       marginBottom: BLOCK_MARGIN_BOTTOM,
       minWidth: MIN_CANVAS_WIDTH,
-      minHeight: MIN_CANVAS_HEIGHT
+      minHeight: MIN_CANVAS_HEIGHT,
+      // A screen past the last block, to bring it to the middle (canvasFit.js).
+      roomRight: CANVAS_ROOM.right,
+      roomBottom: CANVAS_ROOM.bottom
     });
   }
 
@@ -233,31 +236,20 @@
       const canScrollHorizontally = canvasRef.scrollWidth > canvasRef.clientWidth;
       const canScrollVertically = canvasRef.scrollHeight > canvasRef.clientHeight;
 
-      // A block that has been refused the wheel still gets it from the browser
-      // unless the canvas takes it, so here the canvas takes it — on both axes,
-      // since it is now the only thing moving. Everywhere else the browser's
-      // own scrolling is left alone: it has the inertia and the two axes, and
-      // there is nothing under the pointer to protect the canvas from.
-      if (canvasMustTakeWheel(found)) {
-        if (event.cancelable) event.preventDefault();
-        glideBy(
-          canScrollHorizontally ? wheelPixels({ deltaY: event.deltaX, deltaMode: event.deltaMode }) : 0,
-          canScrollVertically ? wheelPixels(event) : 0
-        );
+      // Which way it goes (utils/canvasScroll.js wheelGlide): one way only,
+      // that way; both ways -- every canvas with blocks, now that it reaches
+      // a screen past the last one (CANVAS_ROOM, asked 2026-12-17) -- down
+      // with the wheel, sideways with Shift + wheel. Taken by the canvas
+      // either way, so it glides rather than jumping a notch (2026-12-12).
+      const move = wheelGlide(event, { x: canScrollHorizontally, y: canScrollVertically });
+      if (!move) {
+        // Nothing to scroll here -- but a block that has been refused the
+        // wheel would still get it from the browser, so it is kept from it.
+        if (canvasMustTakeWheel(found) && event.cancelable) event.preventDefault();
         return;
       }
-
-      const hasSingleScrollableAxis = canScrollHorizontally !== canScrollVertically;
-      if (!hasSingleScrollableAxis) return;
-
       if (event.cancelable) event.preventDefault();
-      const scrollDelta = Math.abs(event.deltaY) >= Math.abs(event.deltaX)
-        ? wheelPixels(event)
-        : wheelPixels({ deltaY: event.deltaX, deltaMode: event.deltaMode });
-
-      if (canScrollVertically) glideBy(0, scrollDelta);
-      else if (canScrollHorizontally) glideBy(scrollDelta, 0);
-
+      glideBy(move.dx, move.dy);
       return;
     }
 

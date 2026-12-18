@@ -37,3 +37,28 @@ test('a block an older build left at a negative x is moved back into reach', () 
 test('an empty board is the minimum size, unshifted', () => {
   assert.deepEqual(canvasExtent([], { minWidth: 1080, minHeight: 320 }), { width: 1080, height: 320, offsetX: 0 });
 });
+
+// Asked 2026-12-17, and wanted -- not an accident: "Canvas mode: with shift
+// scroll or right click, we should be able to centre the block that is the
+// most to the right. So the canvas is considered bigger to the right and
+// below by the equivalent of a screen, or more simply 1920 pixels."
+import { CANVAS_ROOM } from '../src/utils/canvasFit.js';
+
+test('the canvas reaches a screen past the right-most block, so it can be brought to the middle', () => {
+  const room = { roomRight: CANVAS_ROOM.right, roomBottom: CANVAS_ROOM.bottom };
+  const { width } = canvasExtent([block(1000)], { ...opts, ...room });
+  assert.equal(CANVAS_ROOM.right, 1920);
+  assert.equal(width, 5 + 1000 + 200 + 5 + 1920);
+});
+
+test('and a screen below the lowest block', () => {
+  const room = { roomRight: CANVAS_ROOM.right, roomBottom: CANVAS_ROOM.bottom };
+  const { height } = canvasExtent([block(0, 600)], { ...opts, ...room });
+  assert.equal(CANVAS_ROOM.bottom, 1080);
+  assert.equal(height, 600 + 100 + 20 + 1080);
+});
+
+test('an empty canvas is not made bigger', () => {
+  const { width, height } = canvasExtent([], { minWidth: 1080, minHeight: 320, roomRight: 1920, roomBottom: 1080 });
+  assert.deepEqual([width, height], [1080, 320]);
+});
