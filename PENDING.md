@@ -29,6 +29,8 @@ each off in the commit that lands it.
     background on the other device.
 11. **Page mode on a computer:** blocks can be moved in editing mode, and the
     editing dots sit on the left, not the right, everywhere (phone too).
+    Already built on 2026-11-21 (ae07879, same words then) and in 0.8.703:
+    asked Sora whether it was seen failing, and where.
 12. **Newcomer pages instead of a newcomer folder:** a pop-up page as wide as
     the mode, with Skip and Next in its bottom-right corner, in categories
     (modes, layout settings, themes ...). It does not stop you changing mode or
