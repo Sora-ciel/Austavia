@@ -43,9 +43,6 @@ each off in the commit that lands it.
    button, the right-most (and bottom-most) block can be brought to the middle:
    the Canvas counts as a screen larger to the right and below, "or more
    simply 1920 pixels".
-9. **Task mode, bug:** once a task is focused, a double tap in its writing is
-   taken as presses and opens the task's settings pop-up, so text cannot be
-   selected. The same in the field for adding a new task.
 10. **Picture sync, probable bug:** on a synced account, a folder whose
     background picture has not been given its address yet does not show the
     background on the other device.
@@ -1018,6 +1015,7 @@ list below with what was observed.
 
 | Shipped | What to look for |
 | --- | --- |
+| next | **Selecting words in a task on the phone** (2026-12-17): double-click a task to write in it, then double tap a word: the word is selected with copy/paste, the task's settings do not open. The same in "Add a task…". A hold on a task that is not being written still opens its settings. |
 | next | **A scrollbar that can be held on the phone** (2026-12-17): in Playlist mode with a long library, and in any other list, scroll a little, then hold the bar at the right edge (it stays 1.2s) and drag: half way down is half way through, the bottom is the end; never shorter than a fingertip; the system's own thin bar no longer shows. On a computer the thumb is never shorter than 48px. |
 | 0.8.703 | **Full release** (2026-12-13), everything in the staging rows below (b7 to b24, 0.8.702). On the real phone and PC, production Austavia: type in a long note with dividers and pictures on the phone (no pauses); open a folder with old picture blocks on both (they show); scroll a picture folder on Linux (no flashing, glides); a `>> ` arrow made on one device shows open/closed the same on the other. austavia.app's diagnostics say 0.8.703. |
 | staging b24 | **The Canvas scroll glides** (2026-12-12, on b23: "the scrolling is jumpy"). Where the Canvas takes the wheel itself -- only one way to scroll, as a column of picture rows, or over a block that is not focused -- each notch glided over a few frames instead of jumping; quick notches add up. Everywhere, not only Linux. If Linux is still jumpy, it is the picture layers costing frames, and Sora's call stands: keep it as b23 on Linux. **Seen on Linux 2026-12-12: "a lot better".** Goes to everyone with the next full release (not yet). |

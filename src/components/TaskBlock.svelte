@@ -1,4 +1,5 @@
 <script>
+  import { menuBelongsToText } from '../utils/textPress.js';
   import MarkdownIt from 'markdown-it';
   import { sanitizeRichText, looksLikeHtml } from '../utils/sanitizeRichText.js';
   import TipTapEditor from './TipTapEditor.svelte';
@@ -160,6 +161,8 @@
   }
 
   function taskContextMenu(event, taskId) {
+    // Selecting words in a task being written is the writing's (utils/textPress.js).
+    if (menuBelongsToText(event.target)) return;
     event.preventDefault();
     event.stopPropagation();
     if (reorder.draggingId) return;

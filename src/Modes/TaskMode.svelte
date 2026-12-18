@@ -1,4 +1,5 @@
 <script>
+  import { menuBelongsToText } from '../utils/textPress.js';
   import { modeTextColor as modeTextColorFor } from '../utils/modeSurface.js';
   import ModeWallpaper from '../components/ModeWallpaper.svelte';
   // The folder's wallpaper -- Canvas's picture and settings; see hasWallpaper
@@ -401,6 +402,9 @@
 
   function handleContextMenu(e) {
     if (!taskBlock) return;
+    // Selecting words in a task being written, or in the new task field, is
+    // the writing's, not a hold (utils/textPress.js).
+    if (menuBelongsToText(e.target)) return;
     e.preventDefault();
     // A hold on a phone also fires this; the hold has its own path (endDrag).
     if (draggingTaskId) return;
@@ -857,6 +861,12 @@
       -webkit-touch-callout: none;
       -webkit-user-select: none;
       user-select: none;
+    }
+    /* The writing inside a task being edited stays selectable. */
+    .task-item :global(.task-editor) {
+      -webkit-touch-callout: default;
+      -webkit-user-select: text;
+      user-select: text;
     }
     .task-item.dragging {
       opacity: 0.92;
