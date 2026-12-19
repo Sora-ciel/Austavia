@@ -70,11 +70,29 @@ export function installTouchScrollbar(doc = document) {
   let target = null;
   let drag = null;
   let hideTimer = 0;
+  // Read once when a scroller is taken, not on every scroll: reading where it
+  // is and what colour it is makes the page finish laying out first, inside
+  // the very loop a long list is already behind in (reported 2026-12-19, "it
+  // stutters and takes a long time going where your thumb went").
+  let edges = null;
+  let frame = 0;
+  let wanted = null; // the scrollTop the finger asks for, applied once a frame
 
   const scrollerOf = el => (el === doc ? doc.scrollingElement || doc.documentElement : el);
   const viewBox = el => (el === doc.scrollingElement || el === doc.documentElement
     ? { top: 0, right: view.innerWidth }
     : el.getBoundingClientRect());
+
+  const take = el => {
+    target = el;
+    const box = viewBox(el);
+    edges = { top: box.top, right: box.right };
+    const colour = view.getComputedStyle(el).getPropertyValue('--sb-thumb').trim();
+    if (colour) handle.style.setProperty('--touch-thumb', colour);
+    else handle.style.removeProperty('--touch-thumb');
+    handle.style.left = `${edges.right - GRAB_WIDTH_PX}px`;
+    handle.style.width = `${GRAB_WIDTH_PX}px`;
+  };
 
   const hide = () => {
     if (drag) return;
@@ -84,14 +102,8 @@ export function installTouchScrollbar(doc = document) {
     if (!target?.isConnected) { handle.classList.remove('shown'); target = null; return; }
     const box = thumbBox({ scrollTop: target.scrollTop, scrollHeight: target.scrollHeight, clientHeight: target.clientHeight });
     if (!box) { handle.classList.remove('shown'); return; }
-    const edges = viewBox(target);
-    handle.style.top = `${edges.top + box.offset}px`;
-    handle.style.left = `${edges.right - GRAB_WIDTH_PX}px`;
-    handle.style.width = `${GRAB_WIDTH_PX}px`;
+    handle.style.transform = `translateY(${edges.top + box.offset}px)`;
     handle.style.height = `${box.length}px`;
-    const colour = view.getComputedStyle(target).getPropertyValue('--sb-thumb').trim();
-    if (colour) handle.style.setProperty('--touch-thumb', colour);
-    else handle.style.removeProperty('--touch-thumb');
     handle.classList.add('shown');
     view.clearTimeout(hideTimer);
     hideTimer = view.setTimeout(hide, HOLD_MS);
@@ -102,9 +114,19 @@ export function installTouchScrollbar(doc = document) {
     if (!el || el.nodeType !== 1) return;
     if (!drag && el !== target) {
       if (!scrollsDown(el, view)) return;
-      target = el;
+      take(el);
     }
     if (el === target) place();
+  };
+  const onResize = () => { if (target) take(target); };
+
+  // At most once a frame, to where the finger is then: a phone reports moves
+  // faster than it draws, and each one used to move a long list on its own.
+  const applyDrag = () => {
+    frame = 0;
+    if (!target || wanted === null) return;
+    target.scrollTop = wanted;
+    wanted = null;
   };
 
   const onDown = event => {
@@ -112,21 +134,24 @@ export function installTouchScrollbar(doc = document) {
     event.preventDefault();
     event.stopPropagation();
     try { handle.setPointerCapture?.(event.pointerId); } catch { /* a pointer already gone */ }
+    take(target);
     drag = { y: event.clientY, scrollTop: target.scrollTop };
     handle.classList.add('held');
   };
   const onMove = event => {
     if (!drag || !target) return;
     event.preventDefault();
-    target.scrollTop = scrollTopForDrag({
+    wanted = scrollTopForDrag({
       startScrollTop: drag.scrollTop,
       dy: event.clientY - drag.y,
       scrollHeight: target.scrollHeight,
       clientHeight: target.clientHeight
     });
+    if (!frame) frame = view.requestAnimationFrame(applyDrag);
   };
   const onUp = () => {
     if (!drag) return;
+    if (frame) { view.cancelAnimationFrame(frame); applyDrag(); }
     drag = null;
     handle.classList.remove('held');
     view.clearTimeout(hideTimer);
@@ -134,6 +159,7 @@ export function installTouchScrollbar(doc = document) {
   };
 
   doc.addEventListener('scroll', onScroll, { capture: true, passive: true });
+  view.addEventListener('resize', onResize);
   handle.addEventListener('pointerdown', onDown);
   handle.addEventListener('pointermove', onMove);
   handle.addEventListener('pointerup', onUp);
@@ -141,6 +167,7 @@ export function installTouchScrollbar(doc = document) {
 
   return () => {
     doc.removeEventListener('scroll', onScroll, { capture: true });
+    view.removeEventListener('resize', onResize);
     view.clearTimeout(hideTimer);
     handle.remove();
     doc.documentElement.classList.remove('touch-scrollbars');

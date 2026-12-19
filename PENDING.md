@@ -29,12 +29,6 @@ each off in the commit that lands it.
    only. The likeliest cause of the tablet's own background.
 ## Sora's notes on staging 0.8.703-b1, 2026-12-19
 
-1. **Scrollbar drag on a long list stutters.** "the scrollbars work. but
-   it's not smooth with a text or list, like 4000 lines, and it doesn't go
-   as fast as your hands -- when you try to go all the way at once it
-   stutters and takes a long time going where your thumb went." To look at:
-   the handle sets scrollTop on every move (touchScrollbar.js); a long
-   writing or a windowed list redraws on each.
 2. **Calendar on the phone, a time block made or opened.** Instead of the
    whole page at once: pressing makes the block and opens the keyboard on a
    sheet with its name, above the keyboard; the calendar stays in view and
@@ -1019,6 +1013,7 @@ list below with what was observed.
 
 | Shipped | What to look for |
 | --- | --- |
+| next | **Scrollbar drag on a long list** (2026-12-19, "it stutters and takes a long time going where your thumb went"): on the phone, in a 4000-line note or list, hold the bar and throw it to the bottom in one go -- the list keeps up with the thumb and lands where it is let go. The list now moves once a frame, to where the finger is then, and the handle no longer reads the page's layout on every scroll. Not seen on a phone yet: the browser pane draws no frames while hidden. |
 | next | **Save image** (2026-12-19): right-click a picture block (hold on a phone) > Save image, on the Canvas and in Simple Note, and Save image / Save cropped in the picture viewer: the picture lands in Downloads on the phone, as a download on the PC apps -- as a screenshot does. A picture from a website saves our copy. |
 | next | **Pasting a picture copied on a website** (2026-12-19): on the Android and Linux apps, copy a picture on Pinterest and paste it into Single Note (or any note): it goes in, and gets its copy beside the link. On the Canvas, away from a block, it becomes a picture block. A copied picture address (ending .jpg/.png/.webp...) pastes as the picture too. |
 | staging 0.8.703-b2 (APK, 2026-12-19) | b1 plus: kept pictures switch at once (0c8e5fc), pictures from the web keep a copy (117c2b1). Built; not yet installed (the phone was unplugged). |

@@ -169,6 +169,9 @@ html.touch-scrollbars *::-webkit-scrollbar {
 }
 .touch-scrollbar {
   position: fixed;
+  /* Moved by transform from the top (touchScrollbar.js): no layout per move. */
+  top: 0;
+  will-change: transform;
   z-index: 2147483000;
   touch-action: none;
   opacity: 0;

@@ -44,3 +44,72 @@ test('dragging past either end stops at the end', () => {
   assert.equal(scrollTopForDrag({ ...args, startScrollTop: 100, dy: -5000 }), 0);
   assert.equal(scrollTopForDrag({ ...args, startScrollTop: 100, dy: 5000 }), 144000 - 600);
 });
+
+// Reported 2026-12-19 on b1, with a 4000-line list: "it stutters and takes a
+// long time going where your thumb went." A phone reports finger moves faster
+// than it draws, and each one moved the list on its own. The deciding is not
+// the doing (CLAUDE.md): this drives the installed handle itself.
+import { installTouchScrollbar } from '../src/utils/touchScrollbar.js';
+
+function fakePage() {
+  const listeners = {};
+  const on = (type, fn) => { (listeners[type] ||= []).push(fn); };
+  const off = (type, fn) => { listeners[type] = (listeners[type] || []).filter(f => f !== fn); };
+  const frames = [];
+  const writes = [];
+  const handleListeners = {};
+  const handle = {
+    className: '', style: { setProperty() {}, removeProperty() {} },
+    classList: { add() {}, remove() {}, contains: () => false },
+    setAttribute() {}, remove() {}, setPointerCapture() {},
+    addEventListener: (type, fn) => { handleListeners[type] = fn; }
+  };
+  let scrollTop = 0;
+  const list = {
+    nodeType: 1, isConnected: true, scrollHeight: 192000, clientHeight: 600,
+    get scrollTop() { return scrollTop; },
+    set scrollTop(v) { scrollTop = v; writes.push(v); },
+    getBoundingClientRect: () => ({ top: 0, right: 375 })
+  };
+  const view = {
+    matchMedia: () => ({ matches: true }),
+    getComputedStyle: () => ({ overflowY: 'auto', getPropertyValue: () => '' }),
+    requestAnimationFrame: fn => { frames.push(fn); return frames.length; },
+    cancelAnimationFrame: () => {},
+    setTimeout: () => 1, clearTimeout: () => {},
+    addEventListener: on, removeEventListener: off, innerWidth: 375
+  };
+  const doc = {
+    defaultView: view,
+    documentElement: { classList: { add() {}, remove() {} } },
+    body: { appendChild() {} },
+    createElement: () => handle,
+    addEventListener: on, removeEventListener: off
+  };
+  return { doc, list, listeners, handleListeners, frames, writes, runFrame: () => frames.splice(0).forEach(fn => fn()) };
+}
+
+test('dragging the scrollbar moves a long list once a frame, to where the finger is then', () => {
+  const page = fakePage();
+  installTouchScrollbar(page.doc);
+  for (const fn of page.listeners.scroll) fn({ target: page.list });
+  const e = y => ({ clientY: y, pointerId: 1, preventDefault() {}, stopPropagation() {} });
+  page.handleListeners.pointerdown(e(10));
+  for (let y = 20; y <= 300; y += 20) page.handleListeners.pointermove(e(y));
+  assert.equal(page.writes.length, 0, 'nothing moved between frames');
+  page.runFrame();
+  assert.equal(page.writes.length, 1, 'one move for the whole frame');
+  const travel = 600 - 48;
+  assert.equal(Math.round(page.writes[0]), Math.round(290 * (192000 - 600) / travel), 'to where the finger was last');
+});
+
+test('lifting the finger lands the list where it was let go', () => {
+  const page = fakePage();
+  installTouchScrollbar(page.doc);
+  for (const fn of page.listeners.scroll) fn({ target: page.list });
+  const e = y => ({ clientY: y, pointerId: 1, preventDefault() {}, stopPropagation() {} });
+  page.handleListeners.pointerdown(e(0));
+  page.handleListeners.pointermove(e(100));
+  page.handleListeners.pointerup(e(100));
+  assert.equal(page.writes.length, 1);
+});
