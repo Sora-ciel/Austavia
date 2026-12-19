@@ -29,13 +29,6 @@ each off in the commit that lands it.
    only. The likeliest cause of the tablet's own background.
 ## Sora's notes on staging 0.8.703-b1, 2026-12-19
 
-2. **Calendar on the phone, a time block made or opened.** Instead of the
-   whole page at once: pressing makes the block and opens the keyboard on a
-   sheet with its name, above the keyboard; the calendar stays in view and
-   slides so the new block sits in the middle of the space above the sheet.
-   From the sheet, sliding it up or pressing anywhere but the name opens the
-   block's page with all its settings, and that page shows the background as
-   Calendar mode does. Design before building.
 3. **Newcomer pages, later** ("when we have nothing else to do or when I
    think about it"): pages of examples, and maybe a seasonal page -- the
    community's page, shown one day each month.
@@ -45,9 +38,6 @@ each off in the commit that lands it.
    What was left -- a picture looked for before its copy existed kept its
    link until a restart -- fixed in 0c8e5fc.
 ## Sora, 2026-12-19, later
-
-4. Scrollbar stutter and the phone's calendar sheet: to do now (Sora's notes
-   on b1 above).
 
 ## Bloat, measured 2026-11-21
 
@@ -1008,6 +998,7 @@ list below with what was observed.
 
 | Shipped | What to look for |
 | --- | --- |
+| next | **The calendar's sheet on the phone** (2026-12-19): press an empty hour (or a time block) -- a sheet with its name comes up above the keyboard, the calendar still in view and slid so the block is in the middle of the room left. Type the name; Enter or a press on the empty calendar puts it away (and makes no second block). Slide the sheet up, or press it anywhere but the name: the block's page with every setting, over the folder's background as Calendar mode shows it. Watch: the sheet sits right on the keyboard, not under it. |
 | next | **A closed arrow is one line for the keys** (staging's line editor, 2026-12-19, "keys skip it"): it opens or closes only when pressed. Down from its title goes below what it hides, Up from below lands on its title; Backspace at the start of the line under it goes to the end of its title, deleting nothing; Delete at the end of its title does nothing. On the phone: the same with the keyboard's arrows if any, and Backspace. |
 | next | **Scrollbar drag on a long list** (2026-12-19, "it stutters and takes a long time going where your thumb went"): on the phone, in a 4000-line note or list, hold the bar and throw it to the bottom in one go -- the list keeps up with the thumb and lands where it is let go. The list now moves once a frame, to where the finger is then, and the handle no longer reads the page's layout on every scroll. Not seen on a phone yet: the browser pane draws no frames while hidden. |
 | next | **Save image** (2026-12-19): right-click a picture block (hold on a phone) > Save image, on the Canvas and in Simple Note, and Save image / Save cropped in the picture viewer: the picture lands in Downloads on the phone, as a download on the PC apps -- as a screenshot does. A picture from a website saves our copy. |

@@ -3143,6 +3143,12 @@
   $: folderBlocks.set(blocks);
   const focusedBlock = writable(null);
   $: focusedBlock.set(focusedBlockId);
+  // The folder's background, for a page that opens over everything on a
+  // phone (PhonePage.svelte) to show it as the modes do -- asked 2026-12-19,
+  // a time block's page "will show the background like the calendar mode".
+  const folderWallpaper = writable({});
+  $: folderWallpaper.set(singleNoteSettings);
+  setContext('folderWallpaper', folderWallpaper);
   setContext('folders', {
     blocks: folderBlocks,
     focused: focusedBlock,

@@ -26,6 +26,7 @@
   import BlockShell from './BlockShell.svelte';
   import ColorField from './ColorField.svelte';
   import PhonePage from './PhonePage.svelte';
+  import { sheetAfter, centredScrollTop } from '../utils/calendarSheet.js';
   import { portal } from '../utils/portal.js';
   import {
     DAY_MINUTES, dateKey, addDays, dayLabel, eventsOn, layoutDay, normalizeEvents,
@@ -165,6 +166,13 @@
     // The first press on a calendar that is not focused only focuses it
     // (pressOnlyFocuses, asked 2026-11-17).
     if (focusOnly()) return;
+    // With the sheet up on a phone, a press on the empty calendar only puts
+    // it away (sheetAfter 'pressCalendar') -- it made a second block too.
+    if (kind === 'make' && sheet === 'sheet') {
+      sheet = sheetAfter(sheet, 'pressCalendar');
+      closeEditor();
+      return;
+    }
     shell?.ensureFocus();
     // On a phone a finger dragging on the empty day scrolls it, and a tap
     // makes an hour; the blocks themselves take the finger.
@@ -270,13 +278,82 @@
       };
     }
     await tick();
-    // On a page, the keyboard comes up only for a block with no name yet:
-    // one opened to look at or change its hours is not covered by it.
-    if (!editorAsPage || !target.title) titleInput?.focus();
+    // On a phone, the sheet first: its name, above the keyboard, with the
+    // calendar still in view and slid so the block sits in the middle of the
+    // room left (asked 2026-12-19, utils/calendarSheet.js). Its page, with
+    // every setting, opens from the sheet.
+    if (editorAsPage) {
+      sheet = sheetAfter(sheet, 'open');
+      await tick();
+      titleInput?.focus();
+      watchKeyboard();
+      centreEditing();
+      return;
+    }
+    titleInput?.focus();
   }
 
   function closeEditor() {
     editing = null;
+    sheet = sheetAfter(sheet, 'done');
+    stopWatchingKeyboard();
+  }
+
+  // ── The sheet on a phone (utils/calendarSheet.js) ──────────────────────
+  let sheet = 'closed';
+  let sheetEl;
+  let keyboardInset = 0;
+  let sheetPress = null; // { y } while a finger is on the sheet
+  let viewportWatch = null;
+
+  function measureKeyboard() {
+    const vv = window.visualViewport;
+    keyboardInset = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+    centreEditing();
+  }
+  function watchKeyboard() {
+    stopWatchingKeyboard();
+    const vv = window.visualViewport;
+    if (!vv) return;
+    vv.addEventListener('resize', measureKeyboard);
+    viewportWatch = () => vv.removeEventListener('resize', measureKeyboard);
+    measureKeyboard();
+  }
+  function stopWatchingKeyboard() {
+    viewportWatch?.();
+    viewportWatch = null;
+    keyboardInset = 0;
+  }
+
+  // The calendar slid so the block being named is in the middle of what
+  // shows above the sheet.
+  async function centreEditing() {
+    if (sheet !== 'sheet' || !scrollEl || !editing) return;
+    await tick();
+    const el = calEl?.querySelector(`[data-event="${editing}"][data-day="${editingDay}"]`) || calEl?.querySelector(`[data-event="${editing}"]`);
+    if (!el || !sheetEl) return;
+    const box = scrollEl.getBoundingClientRect();
+    const block = el.getBoundingClientRect();
+    const sheetTop = sheetEl.getBoundingClientRect().top;
+    scrollEl.scrollTop = centredScrollTop({
+      blockTop: block.top - box.top + scrollEl.scrollTop,
+      blockHeight: block.height,
+      roomTop: 0,
+      roomBottom: Math.min(box.height, sheetTop - box.top)
+    });
+  }
+
+  function sheetDown(event) {
+    sheetPress = { y: event.clientY };
+  }
+  function sheetUp(event) {
+    if (!sheetPress) return;
+    const swipeUp = sheetPress.y - event.clientY;
+    sheetPress = null;
+    const onName = Boolean(event.target?.closest?.('.cal-title-input'));
+    const next = swipeUp > 8 ? sheetAfter(sheet, { swipeUp }) : sheetAfter(sheet, onName ? 'pressName' : 'pressOutsideName');
+    if (next === 'page') { stopWatchingKeyboard(); titleInput?.blur(); }
+    sheet = next;
   }
 
   function edit(change, opts = {}, extra = {}) {
@@ -347,7 +424,7 @@
   }
 
   function closeOutside(event) {
-    if (editing && !event.target.closest?.('.cal-editor, .phone-page, .cal-event, .cal-allday-chip, .color-popover, .cp-popover')) closeEditor();
+    if (editing && !event.target.closest?.('.cal-editor, .phone-page, .cal-sheet, .cal-event, .cal-allday-chip, .color-popover, .cp-popover')) closeEditor();
   }
 
   const LENGTHS = [15, 30, 45, 60, 90, 120];
@@ -617,7 +694,24 @@
     </div>
 {/snippet}
 
-{#if editingEvent && editorAsPage}
+{#if editingEvent && editorAsPage && sheet === 'sheet'}
+  <!-- The sheet: the block's name above the keyboard, the calendar still in
+       view. Slid up, or pressed anywhere but the name, it opens the page. -->
+  <!-- svelte-ignore a11y-no-static-element-interactions -->
+  <div
+    class="cal-sheet"
+    use:portal
+    bind:this={sheetEl}
+    style="bottom: {keyboardInset}px;"
+    on:pointerdown={sheetDown}
+    on:pointerup={sheetUp}
+    on:keydown={editorKey}
+  >
+    <div class="cal-sheet-grip" aria-hidden="true"></div>
+    {@render titleField()}
+    <div class="cal-sheet-hint">{formatTime(editingEvent.start)} – {formatTime(editingEvent.end)} · slide up for more</div>
+  </div>
+{:else if editingEvent && editorAsPage}
   <PhonePage label="Time block" on:close={closeEditor}>
     <!-- svelte-ignore a11y-no-static-element-interactions -->
     <div slot="title" class="cal-page-title" on:keydown={editorKey}>{@render titleField()}</div>
@@ -1001,6 +1095,39 @@
 
   /* As the right controls' panel: the same colour and opacity (asked
      2026-11-10, "it is not opaque enough"). */
+  /* The sheet on a phone (2026-12-19): the app's own colours, over the
+     bottom of the screen, just above the keyboard. */
+  :global(.cal-sheet) {
+    position: fixed;
+    left: 0;
+    right: 0;
+    z-index: 1100;
+    padding: 6px 14px max(10px, env(safe-area-inset-bottom));
+    background: var(--app-bg);
+    color: var(--app-text);
+    border-top: 1px solid var(--app-border);
+    border-radius: 14px 14px 0 0;
+    box-shadow: 0 -6px 18px color-mix(in srgb, var(--app-text) 12%, transparent);
+    touch-action: none;
+  }
+  :global(.cal-sheet-grip) {
+    width: 36px;
+    height: 4px;
+    margin: 0 auto 8px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--app-text) 35%, transparent);
+  }
+  :global(.cal-sheet .cal-title-input) {
+    width: 100%;
+    box-sizing: border-box;
+    font-size: 1.05rem;
+  }
+  :global(.cal-sheet-hint) {
+    margin-top: 6px;
+    font-size: 0.8rem;
+    opacity: 0.65;
+  }
+
   .cal-editor {
     position: fixed;
     z-index: 1000;

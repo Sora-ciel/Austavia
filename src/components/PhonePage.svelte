@@ -17,13 +17,20 @@
    * follows the theme; use:portal moves it to `.app`, where they are set, and
    * out of the Canvas's zoom.
    */
-  import { createEventDispatcher } from 'svelte';
+  import { createEventDispatcher, getContext } from 'svelte';
+  import { readable } from 'svelte/store';
+  import ModeWallpaper from './ModeWallpaper.svelte';
   import { fly, fade } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
   import { portal } from '../utils/portal.js';
 
   /** Read to a screen reader as the page's name. */
   export let label = '';
+
+  // The folder's background behind the page, as the modes show it (asked
+  // 2026-12-19 for a time block's page: "that page will show the background
+  // like the calendar mode"). App.svelte shares it.
+  const wallpaper = getContext('folderWallpaper') || readable({});
 
   const dispatch = createEventDispatcher();
   const close = () => dispatch('close');
@@ -48,6 +55,7 @@
 <svelte:window on:keydown={key} />
 
 <div class="phone-page" use:portal role="dialog" aria-modal="true" aria-label={label} in:slide>
+  <ModeWallpaper settings={$wallpaper} />
   <header class="phone-page-head">
     <button type="button" class="phone-page-back" aria-label="Back" on:click={close}>
       <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
@@ -98,6 +106,12 @@
     display: flex;
   }
 
+  /* Above the background (ModeWallpaper sits at z-index 0). */
+  .phone-page-head,
+  .phone-page-body {
+    position: relative;
+    z-index: 1;
+  }
   .phone-page-body {
     flex: 1 1 auto;
     min-height: 0;
