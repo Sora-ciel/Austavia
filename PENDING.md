@@ -48,6 +48,25 @@ Suspects to check, in order: the picture-block-by-reference pass (801fc9b),
 the cloud picture copies (587d7a2, 0c8e5fc), the web picture `copy` on
 picture blocks (117c2b1), the clean-up's in-use list (keysInUse).
 
+**Found on the phone, 2026-12-19 (read only, deletes held back for the
+session):** A Home's picture block (63d5240a) has no `src` at all and no
+`__fileRefs` -- every other picture block on the phone has its picture in a
+stored file through `__fileRefs`. **The picture is intact in the Bin**, in
+"A Home (from phone, 19 Dec)" (made 2026-12-19 ~08:26 UTC; its block holds the
+picture inline, data:, 8.5 MB). That name is keepBothVersions': the folder
+changed on two devices, this device's version became the copy -- with the
+picture -- and the cloud's version became A Home, **without** it. So the cloud
+copy of A Home lacked the block's src. Why it lacked it is the open question:
+read the cloud's A Home (staging, signed in) before changing code. Leads: the
+picture stayed inline (8.5 MB, never moved to a reference -- maybe not an
+image/* type) and may not have gone up; a merge or upload reading the folder
+without its stored files.
+
+Also seen: "pictures from the cloud kept on this device" logged every 30 s --
+a picture that cannot be fetched keeps the pass owed and it reruns at every
+sync check, reading every folder each time. Give up on a failing link after a
+few tries (or back off).
+
 ## Sora's notes on staging 0.8.703-b1, 2026-12-19
 
 3. **Newcomer pages, later** ("when we have nothing else to do or when I
