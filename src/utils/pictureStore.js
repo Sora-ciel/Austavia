@@ -240,7 +240,14 @@ export function keepCloudPictures({ get = globalThis.fetch } = {}) {
         // Pictures only: a video or a song is not kept here (yet).
         if (!/^image\//.test(blob.type || '')) continue;
         await putPictureBlob(key, blob);
+        // Shown from the copy straight away, not only after a restart: a
+        // picture looked for before it was kept had been noted as missing,
+        // and kept showing its link -- broken, for one whose link no longer
+        // answered (seen on the phone, 2026-12-19).
         missing.delete(key);
+        if (!shown.has(key)) shown.set(key, URL.createObjectURL(blob));
+        const copy = shown.get(key);
+        pictureUrls.update(map => new Map(map).set(key, copy));
         fetched += 1;
       } catch {
         failed += 1;
