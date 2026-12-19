@@ -20,7 +20,7 @@
 import { writable } from 'svelte/store';
 import { putPictureBlob, getPictureBlob, listStoredPictures, deletePictureBlob, textsOnDevice } from '../storage.js';
 import { picturesToDelete } from './pictureCleanup.js';
-import { refFor, hashOfRef, isPictureRef, dataPicturesIn, withPictureSources, pictureRefsIn, cloudPictureKey, cloudPicturesToFetch, keysInUse } from './pictureRefs.js';
+import { refFor, hashOfRef, isPictureRef, dataPicturesIn, withPictureSources, pictureRefsIn, cloudPictureKey, cloudPicturesToFetch, keysInUse, afterFailure, mayTry } from './pictureRefs.js';
 import { readAsDataUrl } from './dataUrl.js';
 
 const shown = new Map(); // ref -> object URL, for as long as the app runs
@@ -221,10 +221,14 @@ export async function cleanUpPictures({ alsoInUse = [], now = Date.now() } = {})
  * from every folder on the device what is missing, so it is right whenever
  * it runs, and a fetch cut off by the connection is simply done next time.
  * App.svelte runs it after a sync check whenever something is owed (the
- * first check since the app opened included). Returns { fetched, failed }.
+ * first check since the app opened included), or a failed link's retry is
+ * due. Returns { fetched, failed, retryAt }.
  */
 let keeping = null;
-export function keepCloudPictures({ get = globalThis.fetch } = {}) {
+// Links that would not download, this run: tried again later and later
+// (pictureRefs.js afterFailure), not at every sync check.
+const failing = new Map(); // key -> { fails, nextAt }
+export function keepCloudPictures({ get = globalThis.fetch, now = () => Date.now() } = {}) {
   if (keeping) return keeping;
   keeping = (async () => {
     const texts = [];
@@ -232,10 +236,12 @@ export function keepCloudPictures({ get = globalThis.fetch } = {}) {
     const stored = new Set((await listStoredPictures()).map(p => p.hash));
     let fetched = 0;
     let failed = 0;
+    const fail = key => { failing.set(key, afterFailure(failing.get(key), now())); failed += 1; };
     for (const { url, key } of cloudPicturesToFetch(texts, stored)) {
+      if (!mayTry(failing.get(key), now())) continue;
       try {
         const response = await get(url);
-        if (!response?.ok) { failed += 1; continue; }
+        if (!response?.ok) { fail(key); continue; }
         const blob = await response.blob();
         // Pictures only: a video or a song is not kept here (yet).
         if (!/^image\//.test(blob.type || '')) continue;
@@ -248,12 +254,15 @@ export function keepCloudPictures({ get = globalThis.fetch } = {}) {
         if (!shown.has(key)) shown.set(key, URL.createObjectURL(blob));
         const copy = shown.get(key);
         pictureUrls.update(map => new Map(map).set(key, copy));
+        failing.delete(key);
         fetched += 1;
       } catch {
-        failed += 1;
+        fail(key);
       }
     }
-    return { fetched, failed };
+    // When a link that failed may be tried again (null: none waiting).
+    const waits = [...failing.values()].map(r => r.nextAt).filter(Number.isFinite);
+    return { fetched, failed, retryAt: waits.length ? Math.min(...waits) : null };
   })().finally(() => { keeping = null; });
   return keeping;
 }

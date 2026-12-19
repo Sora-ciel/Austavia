@@ -6366,7 +6366,7 @@ ${failures.length} could not be uploaded: ${failures.map(f => f.fileName).join('
       }
       // After the check: the pictures of what came in, and any not fetched
       // last time (keepCloudPicturesHere).
-      if (cloudPicturesOwed) keepCloudPicturesHere();
+      if (cloudPicturesOwed || (cloudPicturesRetryAt !== null && Date.now() >= cloudPicturesRetryAt)) keepCloudPicturesHere();
     }
   }
 
@@ -7965,17 +7965,20 @@ ${failures.length} could not be uploaded: ${failures.map(f => f.fileName).join('
   // done at the next sync check -- the recompute CLAUDE.md asks for, without
   // a timer of its own.
   let cloudPicturesOwed = true;
+  // When a picture that would not download may be tried again: later and
+  // later, not at every sync check (seen 2026-12-19, every 30 s).
+  let cloudPicturesRetryAt = null;
   async function keepCloudPicturesHere() {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     cloudPicturesOwed = false;
     try {
       const result = await keepCloudPictures();
-      if (result.failed) cloudPicturesOwed = true;
+      cloudPicturesRetryAt = result.retryAt;
       if (result.fetched || result.failed) {
         logSync('download', '', 'pictures from the cloud kept on this device', result);
       }
     } catch (error) {
-      cloudPicturesOwed = true;
+      cloudPicturesRetryAt = Date.now() + 60 * 1000;
       console.warn('Could not keep the cloud pictures on this device:', error);
     }
   }

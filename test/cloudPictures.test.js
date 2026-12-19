@@ -51,3 +51,24 @@ test('a picture kept for a folder is in use, so the clean-up never deletes it', 
   assert.ok(used.has(cloudPictureKey(link('p/one.png'))));
   assert.ok(used.has('abc'));
 });
+
+// Seen on the phone and the PC, 2026-12-19: one picture link that kept failing
+// made the pass run again at every sync check, every 30 seconds, reading every
+// folder each time. A failing link is tried again later and later, then left.
+import { afterFailure, mayTry, RETRY_STEPS_MS } from '../src/utils/pictureRefs.js';
+
+test('a picture that will not download is tried again after a minute, then less and less often', () => {
+  let rec = afterFailure(undefined, 0);
+  assert.equal(rec.nextAt, RETRY_STEPS_MS[0]);
+  assert.equal(RETRY_STEPS_MS[0], 60 * 1000);
+  assert.equal(mayTry(rec, 30 * 1000), false, 'not at the next sync check');
+  assert.equal(mayTry(rec, 61 * 1000), true);
+  rec = afterFailure(rec, 61 * 1000);
+  assert.ok(rec.nextAt - 61 * 1000 > RETRY_STEPS_MS[0], 'longer the second time');
+});
+
+test('after five failures it is left alone until the app starts again', () => {
+  let rec;
+  for (let i = 0; i < 5; i += 1) rec = afterFailure(rec, 0);
+  assert.equal(mayTry(rec, 10 * 24 * 60 * 60 * 1000), false);
+});

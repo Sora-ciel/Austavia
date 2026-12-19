@@ -119,3 +119,25 @@ export function keysInUse(text) {
   for (const url of cloudPicturesIn(text)) used.add(cloudPictureKey(url));
   return used;
 }
+
+// ── A picture that will not download ────────────────────────────────────
+//
+// Seen on the phone and the PC, 2026-12-19: one link that kept failing kept
+// the pass owed, and it ran again at every sync check -- every 30 seconds,
+// reading every folder. A failing link is tried again after a minute, then
+// 4, 16, 60, and after five failures not until the app starts again.
+
+export const RETRY_STEPS_MS = [60 * 1000, 4 * 60 * 1000, 16 * 60 * 1000, 60 * 60 * 1000];
+const GIVE_UP_AFTER = 5;
+
+/** A link's record after one more failure at `now`: { fails, nextAt }. */
+export function afterFailure(record, now) {
+  const fails = (record?.fails || 0) + 1;
+  if (fails >= GIVE_UP_AFTER) return { fails, nextAt: Infinity };
+  return { fails, nextAt: now + RETRY_STEPS_MS[Math.min(fails - 1, RETRY_STEPS_MS.length - 1)] };
+}
+
+/** Whether a link with this record may be tried at `now`. */
+export function mayTry(record, now) {
+  return !record || now >= record.nextAt;
+}
