@@ -27,6 +27,27 @@ each off in the commit that lands it.
    when it opened (1024px or less: the tall one), unlike every other mode;
    a tablet held sideways showed the tall picture, or none, on the Canvas
    only. The likeliest cause of the tablet's own background.
+## Sora's notes on staging 0.8.703-b1, 2026-12-19
+
+1. **Scrollbar drag on a long list stutters.** "the scrollbars work. but
+   it's not smooth with a text or list, like 4000 lines, and it doesn't go
+   as fast as your hands -- when you try to go all the way at once it
+   stutters and takes a long time going where your thumb went." To look at:
+   the handle sets scrollTop on every move (touchScrollbar.js); a long
+   writing or a windowed list redraws on each.
+2. **Calendar on the phone, a time block made or opened.** Instead of the
+   whole page at once: pressing makes the block and opens the keyboard on a
+   sheet with its name, above the keyboard; the calendar stays in view and
+   slides so the new block sits in the middle of the space above the sheet.
+   From the sheet, sliding it up or pressing anywhere but the name opens the
+   block's page with all its settings, and that page shows the background as
+   Calendar mode does. Design before building.
+3. **Newcomer pages, later** ("when we have nothing else to do or when I
+   think about it"): pages of examples, and maybe a seasonal page -- the
+   community's page, shown one day each month.
+4. **Pictures offline still missing** on 0.8.703-b1. Sora sent the folder
+   (A_Home.json, personal: read locally only, never committed or quoted).
+
 ## Bloat, measured 2026-11-21
 
 Asked: "check if our app is bloated ... if we reuse things but have them in
