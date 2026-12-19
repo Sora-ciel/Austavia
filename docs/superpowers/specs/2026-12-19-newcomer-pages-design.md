@@ -29,8 +29,8 @@ time, with Skip and Next. The folder stays as a place to try things.
 Option (a): it stays, with its things to try in every mode -- the task
 list, the clock, the habits, the calendar -- without the guide block. A
 short note in its place says where the guide is, so Simple Note and Single
-Note still have writing to show. Whether the calendar stays is asked of
-Sora ("but again no calendar" -- kept until confirmed; one line either way).
+Note still have writing to show. The calendar stays (Sora, 2026-12-19:
+"your move was the right one").
 
 ## Approaches considered
 
