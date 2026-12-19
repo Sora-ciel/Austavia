@@ -19,9 +19,18 @@ each off in the commit that lands it.
    package that was used for the install (.deb / setup .exe), on the site a
    refresh when there is a new version. "Have it work automatically and have
    the right link every update, so that it's a work I only do once."
+   Decided 2026-12-19: **no notice** -- "I want people to know that they
+   can just not update." Only in Settings: where the version is shown, that
+   there is a newer one and its number, with the button to get it.
 3. **Backgrounds: three, not two.** A folder can apparently hold three
    backgrounds (computer, tablet, phone) where Sora expected two. Find out what
    decides which one shows, then decide.
+   Seen by someone with a tablet, a PC and a phone open on one folder. What
+   the code can give (2026-12-19): the folder's wide picture, its tall one
+   (by the screen's shape, not the device), and, where the folder has no
+   wide picture, the background of the theme chosen on that device -- the
+   theme is per device, so three devices can show three. Sora is asking
+   them again with proof (all synced, same folder, which theme on each).
 6. **Crop a background picture** with the crop part pictures already use, to
    choose what shows.
 10. **Picture sync, probable bug:** on a synced account, a folder whose
