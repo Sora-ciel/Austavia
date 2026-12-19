@@ -27,21 +27,6 @@ each off in the commit that lands it.
    when it opened (1024px or less: the tall one), unlike every other mode;
    a tablet held sideways showed the tall picture, or none, on the Canvas
    only. The likeliest cause of the tablet's own background.
-10. **Picture sync, probable bug:** on a synced account, a folder whose
-    background picture has not been given its address yet does not show the
-    background on the other device.
-    **Cause, 2026-12-19.** Sora: "it happened once and the background came
-    when I connected ... some images are shown as not found if it was without
-    wifi ... at least in the Android version". A picture that came from
-    another device is only a link into the cloud (https, firebasestorage);
-    nothing keeps its bytes on this device (pictureStore keeps only pictures
-    made or pasted here). So offline it shows only if the webview's own
-    cache still has it from an earlier online look -- some do, some do not,
-    and a folder never opened online has none. Fix proposed to Sora: keep a
-    copy on the device of every picture and background in the synced
-    folders, fetched in the background when online, shown from the device
-    first; with a periodic pass that fetches whatever is missing (CLAUDE.md,
-    recompute).
 ## Bloat, measured 2026-11-21
 
 Asked: "check if our app is bloated ... if we reuse things but have them in
@@ -1001,6 +986,7 @@ list below with what was observed.
 
 | Shipped | What to look for |
 | --- | --- |
+| next | **Pictures kept on the device, offline** (2026-12-19): on the phone, with wifi, open the app and wait a minute (the pass runs 20s after the start, every 5 min, and when the connection comes back); then close it, turn wifi off and open it: every picture block, picture in a note and background shows. A picture added on the other device shows offline too once this device has been online for a moment. Sync log: "pictures from the cloud kept on this device". |
 | next | **Newcomer pages** (2026-12-19, design in docs/superpowers/specs/2026-12-19-newcomer-pages-design.md): on a fresh device (no folders) the starting folder opens with the pages over it -- check they stay open on the phone and the PC (they close if the mode changes during the start). Next / Skip / Done bottom right; changing mode closes them, Settings opens over them; Settings > Newcomer pages reopens from page 1. The starting folder now has a short note instead of the long guide. **Asked Sora:** "no calendar" -- remove the calendar from the starting folder? (kept until answered). |
 | next | **Cropping a background** (2026-12-17): Bg panel > Crop opens the same crop editor as pictures; Crop keeps that part, filling the screen (or whole, with Contain); Reset then Crop is the whole picture again. The wide and the tall picture keep a crop each, and it syncs: crop on the PC, open the folder on another device held the same way. A new picture starts uncropped. Single Note's search page still shows folders' backgrounds uncropped. |
 | next full release | **Update in Settings** (2026-12-19): the first line of Settings says "Austavia 0.8.70x" and "Up to date". Once the release after the one that brings this is live (GitHub release first, then the site), an older install says "0.8.70y is out" with Download (the APK on the phone, the .deb on Linux, the setup .exe on Windows, in the system browser) or Load (the site). Staging never offers one. The site's new headers (firebase.json: version.json and index.html not cached) go out with that deploy. |

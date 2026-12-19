@@ -56,3 +56,66 @@ export function withPictureSources(html, map) {
 export function holdsInlinePictures(html) {
   return typeof html === 'string' && html.includes('data:image/') && dataPicturesIn(html).length > 0;
 }
+
+// ── Pictures from the cloud, kept on the device too ──────────────────────
+//
+// Reported 2026-12-19: "it was always supposed to always have the images on
+// the device. Right now just closing the app and opening without wifi, even
+// though you already had downloaded an image, makes it disappear." A folder
+// that comes from the cloud holds its pictures as links; nothing kept their
+// bytes but the webview's own cache, which Android empties as it likes. So
+// each device keeps a copy of every picture its folders show, filed under a
+// key made from the link (pictureStore.js keepCloudPictures). The folders
+// keep their links unchanged: sync, and older versions, see no difference.
+
+const CLOUD_PICTURE = /https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/[^"'\s<>)\\]+/g;
+
+function fnv(text, seed) {
+  let h = seed >>> 0;
+  for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36);
+}
+
+/**
+ * The key a cloud picture is kept under on the device, or null for anything
+ * else. Made from the bucket and the object only, so the same picture is the
+ * same key whatever token its link carries.
+ */
+export function cloudPictureKey(url) {
+  if (typeof url !== 'string') return null;
+  const match = /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/([^/?#]+)\/o\/([^?#]+)/.exec(url.replace(/&amp;/g, '&'));
+  if (!match) return null;
+  const path = `${match[1]}/${decodeURIComponent(match[2])}`;
+  return `c${fnv(path, 0x811c9dc5)}${fnv(path, 0x01000193 ^ path.length)}`;
+}
+
+/** Every cloud picture link in some text (a folder as JSON, writing), as fetchable addresses, once each. */
+export function cloudPicturesIn(text) {
+  const found = new Map();
+  for (const raw of String(text || '').match(CLOUD_PICTURE) || []) {
+    const url = raw.replace(/&amp;/g, '&');
+    const key = cloudPictureKey(url);
+    if (key && !found.has(key)) found.set(key, url);
+  }
+  return [...found.values()];
+}
+
+/** The cloud pictures in `texts` not yet kept on the device: [{ url, key }]. */
+export function cloudPicturesToFetch(texts, storedKeys = new Set()) {
+  const todo = new Map();
+  for (const text of texts) {
+    for (const url of cloudPicturesIn(text)) {
+      const key = cloudPictureKey(url);
+      if (!storedKeys.has(key) && !todo.has(key)) todo.set(key, { url, key });
+    }
+  }
+  return [...todo.values()];
+}
+
+/** Every picture kept on the device that some text uses: references and cloud pictures alike. */
+export function keysInUse(text) {
+  const used = new Set();
+  for (const ref of pictureRefsIn(text)) used.add(hashOfRef(ref));
+  for (const url of cloudPicturesIn(text)) used.add(cloudPictureKey(url));
+  return used;
+}

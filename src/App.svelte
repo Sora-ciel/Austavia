@@ -62,7 +62,7 @@
   } from './storage.js';
   import { releasesWhenPaused, RELEASE_AFTER_MS } from './utils/audioRelease.js';
   import { holdsInlinePictures, dataPicturesIn, withPictureSources } from './utils/pictureRefs.js';
-  import { storePicture, cleanUpPictures } from './utils/pictureStore.js';
+  import { storePicture, cleanUpPictures, keepCloudPictures } from './utils/pictureStore.js';
   import { noteScrolls, putScrollsBack } from './utils/scrollKeep.js';
   import { calendarEventsOf, withFolder, remindersFor, readIndex, writeIndex } from './utils/calendarReminders.js';
   import { remindersAvailable, setCalendarReminders } from './utils/calendarReminderBridge.js';
@@ -6440,6 +6440,8 @@ ${failures.length} could not be uploaded: ${failures.map(f => f.fileName).join('
           remotePayload
         );
         await saveBlocks(fileName, remotePayload);
+        // Its pictures, kept here too while the connection is up.
+        keepCloudPicturesHere();
         rememberCloudSyncForFile(fileName, Number(remoteMeta?.lastSyncedAt || Date.now()));
         noteCloudSeen(fileName, remoteModifiedAt);
         noteCloudBase(fileName, remotePayload);
@@ -7912,7 +7914,29 @@ ${failures.length} could not be uploaded: ${failures.map(f => f.fileName).join('
     }
   }
 
+  // Every picture the folders show, kept on this device as well as in the
+  // cloud (reported 2026-12-19: "it was always supposed to always have the
+  // images on the device"; pictureStore.js keepCloudPictures). Only online,
+  // and quietly: a picture that cannot be fetched now is fetched next time.
+  async function keepCloudPicturesHere() {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    try {
+      const result = await keepCloudPictures();
+      if (result.fetched || result.failed) {
+        logSync('download', '', 'pictures from the cloud kept on this device', result);
+      }
+    } catch (error) {
+      console.warn('Could not keep the cloud pictures on this device:', error);
+    }
+  }
+
   onMount(async () => {
+    // A while after the start, every five minutes, and when the connection
+    // comes back (below) -- the event path and the pass that recomputes
+    // (CLAUDE.md).
+    setTimeout(keepCloudPicturesHere, 20 * 1000);
+    setInterval(keepCloudPicturesHere, 5 * 60 * 1000);
+    window.addEventListener('online', keepCloudPicturesHere);
     setTimeout(cleanUpUnusedPictures, 90 * 1000);
     // Renames whose pictures were still being copied when the app closed.
     setTimeout(() => { for (const item of readRenameCopiesStored()) copyPicturesAfterRename(item.from, item.to); }, 30 * 1000);

@@ -20,7 +20,7 @@
 import { writable } from 'svelte/store';
 import { putPictureBlob, getPictureBlob, listStoredPictures, deletePictureBlob, textsOnDevice } from '../storage.js';
 import { picturesToDelete } from './pictureCleanup.js';
-import { refFor, hashOfRef, isPictureRef, dataPicturesIn, withPictureSources, pictureRefsIn } from './pictureRefs.js';
+import { refFor, hashOfRef, isPictureRef, dataPicturesIn, withPictureSources, pictureRefsIn, cloudPictureKey, cloudPicturesToFetch, keysInUse } from './pictureRefs.js';
 import { readAsDataUrl } from './dataUrl.js';
 
 const shown = new Map(); // ref -> object URL, for as long as the app runs
@@ -64,13 +64,27 @@ export async function pictureBlob(ref) {
   return hash ? getPictureBlob(hash) : null;
 }
 
-/** An address the page can show for a reference, or null when the picture is not on this device. */
-export async function resolvePicture(ref) {
-  if (shown.has(ref)) return shown.get(ref);
-  const blob = await pictureBlob(ref);
+/**
+ * Where a picture is kept on this device: a reference's hash, or a cloud
+ * picture's key (pictureRefs.js cloudPictureKey); null for anything else.
+ */
+function deviceKeyOf(src) {
+  return isPictureRef(src) ? hashOfRef(src) : cloudPictureKey(src);
+}
+
+/**
+ * An address the page can show for a reference -- or for a cloud picture kept
+ * on this device (asked 2026-12-19: pictures are on the device, not only in
+ * the webview's cache) -- or null when the picture is not on this device.
+ */
+export async function resolvePicture(src) {
+  const key = deviceKeyOf(src);
+  if (!key) return null;
+  if (shown.has(key)) return shown.get(key);
+  const blob = await getPictureBlob(key);
   if (!blob) return null;
   const url = URL.createObjectURL(blob);
-  shown.set(ref, url);
+  shown.set(key, url);
   return url;
 }
 
@@ -85,20 +99,23 @@ const missing = new Set();
  * the caller reads it again when the picture arrives.
  */
 export function pictureUrl(src, urls = null) {
-  if (!isPictureRef(src)) return src || '';
-  const known = urls?.get(src) || shown.get(src);
+  const key = deviceKeyOf(src);
+  if (!key) return src || '';
+  const known = urls?.get(key) || shown.get(key);
   if (known) return known;
-  if (!looking.has(src) && !missing.has(src)) {
-    looking.add(src);
+  if (!looking.has(key) && !missing.has(key)) {
+    looking.add(key);
     resolvePicture(src)
       .then(url => {
-        if (url) pictureUrls.update(map => new Map(map).set(src, url));
-        else missing.add(src);
+        if (url) pictureUrls.update(map => new Map(map).set(key, url));
+        else missing.add(key);
       })
-      .catch(() => missing.add(src))
-      .finally(() => looking.delete(src));
+      .catch(() => missing.add(key))
+      .finally(() => looking.delete(key));
   }
-  return '';
+  // A reference has nothing else to show until it is found; a cloud picture
+  // not kept here yet shows from the cloud meanwhile.
+  return isPictureRef(src) ? '' : src;
 }
 
 /**
@@ -141,14 +158,17 @@ export async function pictureBlocksKept(blocks, keep = keptPicture) {
 /** Points an <img> at a source: a reference is looked up, anything else used as it is. */
 export function showPicture(img, src) {
   img.dataset.pictureSrc = src || '';
-  if (!isPictureRef(src)) { img.src = src || ''; return; }
-  const known = shown.get(src);
+  const key = deviceKeyOf(src);
+  if (!key) { img.src = src || ''; return; }
+  const known = shown.get(key);
   if (known) { img.src = known; return; }
-  img.removeAttribute('src');
+  // A cloud picture shows from the cloud until its copy here is found.
+  if (isPictureRef(src)) img.removeAttribute('src');
+  else img.src = src;
   resolvePicture(src).then(url => {
     if (img.dataset.pictureSrc !== src) return; // pointed elsewhere meanwhile
     if (url) img.src = url;
-    else img.alt = 'This picture is not on this device yet';
+    else if (isPictureRef(src)) img.alt = 'This picture is not on this device yet';
   });
 }
 
@@ -176,8 +196,9 @@ export async function referencesForInlinePictures(html) {
  * undo histories -- which count as in use too.
  */
 export async function cleanUpPictures({ alsoInUse = [], now = Date.now() } = {}) {
+  // References, and the cloud pictures kept for folders (keysInUse).
   const inUse = new Set();
-  const note = text => { for (const ref of pictureRefsIn(text)) inUse.add(hashOfRef(ref)); };
+  const note = text => { for (const key of keysInUse(text)) inUse.add(key); };
   await textsOnDevice(note);
   for (const text of alsoInUse) note(text);
   const stored = await listStoredPictures();
@@ -190,4 +211,42 @@ export async function cleanUpPictures({ alsoInUse = [], now = Date.now() } = {})
     if (shown.has(ref)) { URL.revokeObjectURL(shown.get(ref)); shown.delete(ref); }
   }
   return { kept: stored.length - gone.length, deleted: gone.length, freedBytes: freed };
+}
+
+/**
+ * Keeps on this device a copy of every cloud picture its folders show --
+ * blocks, writing, backgrounds -- fetching those it does not have yet.
+ * Reported 2026-12-19: "it was always supposed to always have the images on
+ * the device." Absolute, not incremental (CLAUDE.md): each pass works out
+ * from every folder on the device what is missing, so it is right whenever
+ * it runs, and a fetch cut off by the connection is simply done next time.
+ * App.svelte runs it at start, when the connection comes back, after a sync
+ * and on a timer. Returns { fetched, failed }.
+ */
+let keeping = null;
+export function keepCloudPictures({ get = globalThis.fetch } = {}) {
+  if (keeping) return keeping;
+  keeping = (async () => {
+    const texts = [];
+    await textsOnDevice(text => texts.push(text));
+    const stored = new Set((await listStoredPictures()).map(p => p.hash));
+    let fetched = 0;
+    let failed = 0;
+    for (const { url, key } of cloudPicturesToFetch(texts, stored)) {
+      try {
+        const response = await get(url);
+        if (!response?.ok) { failed += 1; continue; }
+        const blob = await response.blob();
+        // Pictures only: a video or a song is not kept here (yet).
+        if (!/^image\//.test(blob.type || '')) continue;
+        await putPictureBlob(key, blob);
+        missing.delete(key);
+        fetched += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+    return { fetched, failed };
+  })().finally(() => { keeping = null; });
+  return keeping;
 }

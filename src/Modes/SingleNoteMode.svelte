@@ -21,6 +21,7 @@
     pictureAction
   } from '../utils/clipboardPicture.js';
   import { usesPortraitBackground, noteImageFilterCss, backgroundLayerStyle } from '../utils/modeBackground.js';
+  import { pictureUrl } from '../utils/pictureStore.js';
   import { readAsDataUrl } from '../utils/dataUrl.js';
 
   const MOBILE_BREAKPOINT = 1024;
@@ -299,7 +300,8 @@
     return wallpaper => {
       const wall = backgroundLayerStyle(wallpaper, { isMobile });
       if (!wall) return '';
-      const url = String(wall.image).replace(/"/g, '%22');
+      // The copy kept on this device when there is one (pictureStore.js).
+      const url = String(pictureUrl(wall.image)).replace(/"/g, '%22');
       return (
         `--group-backdrop: ${theme.innerBg}; --group-text: ${text};` +
         ` --group-wall: url("${url}"); --group-wall-opacity: ${Math.round(wall.opacity * SEARCH_WALLPAPER_DIM * 100) / 100};` +
