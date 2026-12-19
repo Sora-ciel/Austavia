@@ -7,7 +7,7 @@
 import { Extension, InputRule } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
 import { shortcutFor } from '../utils/markdownShortcuts.js';
-import { afterMarker, afterEnter, afterTab, afterBackspace } from '../utils/lineRules.js';
+import { afterMarker, afterEnter, afterTab, afterBackspace, backspaceAtFold, deleteAtFold } from '../utils/lineRules.js';
 import { finder, markShortcutRule } from './inputRules.js';
 
 const SETTINGS = ['kind', 'list', 'level', 'checked', 'start', 'arrow'];
@@ -146,11 +146,33 @@ export const LineInput = /* @__PURE__ */ Extension.create({
       return true;
     };
 
+    // A closed arrow is one line for the keys (Sora, 2026-12-19, "keys skip
+    // it"): Backspace under it goes to the end of its title and deletes
+    // nothing hidden; Delete at the end of its title takes nothing from
+    // inside it (lineRules.js backspaceAtFold, deleteAtFold).
+    const caretTo = (editor, lines, to) => {
+      const { state } = editor;
+      let pos = 0;
+      state.doc.forEach((node, offset, i) => { if (i === to.line) pos = offset + 1 + (to.at === 'end' ? node.content.size : 0); });
+      editor.view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, pos)));
+      return true;
+    };
+
+    const del = ({ editor }) => {
+      const { state } = editor;
+      const { $from, empty } = state.selection;
+      if (!empty || $from.depth !== 1 || $from.parentOffset !== $from.parent.content.size) return false;
+      const { lines, index } = linesAround(state.doc, $from.pos);
+      return deleteAtFold(lines, index);
+    };
+
     const backspace = ({ editor }) => {
       const { state } = editor;
       const { $from, empty } = state.selection;
       if (!empty || $from.depth !== 1 || $from.parentOffset !== 0) return false;
       const { lines, index } = linesAround(state.doc, $from.pos);
+      const fold = backspaceAtFold(lines, index);
+      if (fold) return caretTo(editor, lines, fold);
       const next = afterBackspace(lines, index);
       if (!next) return false;
       const tr = state.tr;
@@ -164,7 +186,8 @@ export const LineInput = /* @__PURE__ */ Extension.create({
       Enter: enter,
       Tab: tab(false),
       'Shift-Tab': tab(true),
-      Backspace: backspace
+      Backspace: backspace,
+      Delete: del
     };
   }
 });

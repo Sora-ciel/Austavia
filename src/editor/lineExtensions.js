@@ -12,9 +12,9 @@
 import { Node as TipTapNode, Extension } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
-import { numbers, normaliseLevels, arrowsWithNothingInside, foldingArrowOf, PLAIN } from '../utils/lineRules.js';
+import { numbers, normaliseLevels, arrowsWithNothingInside, caretPastFold, PLAIN } from '../utils/lineRules.js';
 import { Line, lineSettings, settingsOnView, lineNodeView } from './lineNode.js';
 import { ResizableImage, InlineSeparator, KeptBlock, KeptInline } from './nodes.js';
 import './lineView.css';
@@ -136,28 +136,27 @@ function levelsPlugin() {
 const foldsKey = /* @__PURE__ */ new PluginKey('lineFolds');
 
 /**
- * The caret is never where nobody can see it: when it lands in a line a
- * closed arrow hides -- Backspace beside a fold, Delete at the end of a
- * title -- that arrow opens (lineRules.js, foldingArrowOf; the final review,
- * 2026-11-28).
+ * The caret is never where nobody can see it. It used to open the closed
+ * arrow it landed in (2026-11-28); since 2026-12-19 a closed arrow opens only
+ * when pressed (Sora: "keys skip it"), and the caret is moved past it instead
+ * -- below it going down, onto its title going up (lineRules.js
+ * caretPastFold).
  */
 function foldsPlugin() {
   return new Plugin({
     key: foldsKey,
-    appendTransaction(transactions, _old, state) {
+    appendTransaction(transactions, old, state) {
       if (!transactions.some(tr => tr.docChanged || tr.selectionSet)) return null;
       const lines = [];
-      state.doc.forEach(node => lines.push(node.attrs));
+      const offsets = [];
+      state.doc.forEach((node, offset) => { lines.push(node.attrs); offsets.push(offset); });
       const at = state.selection.$head.index(0);
-      let tr = null;
-      for (let j = foldingArrowOf(lines, at); j >= 0; j = foldingArrowOf(lines, at)) {
-        lines[j] = { ...lines[j], arrow: 'open' };
-        tr = tr || state.tr;
-        let pos = 0;
-        state.doc.forEach((node, offset, i) => { if (i === j) pos = offset; });
-        tr.setNodeMarkup(pos, undefined, { ...state.doc.child(j).attrs, arrow: 'open' });
-      }
-      return tr;
+      const from = old.selection.$head.index(0);
+      const to = caretPastFold(lines, at, { from });
+      if (!to) return null;
+      const node = state.doc.child(to.line);
+      const pos = offsets[to.line] + 1 + (to.at === 'end' ? node.content.size : 0);
+      return state.tr.setSelection(TextSelection.create(state.doc, pos)).setMeta('addToHistory', false);
     }
   });
 }

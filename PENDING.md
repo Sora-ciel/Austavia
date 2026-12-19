@@ -46,11 +46,6 @@ each off in the commit that lands it.
    link until a restart -- fixed in 0c8e5fc.
 ## Sora, 2026-12-19, later
 
-1. **The arrow: keys skip it** (decided). A closed `>> ` arrow opens or
-   closes only when pressed; while closed, the keys treat it as one line --
-   up/down jump over its hidden lines, Backspace on the line below goes to
-   the end of its title, Delete at the end of a closed title does nothing.
-   Replaces the folds rule (foldsPlugin, lineExtensions.js).
 4. Scrollbar stutter and the phone's calendar sheet: to do now (Sora's notes
    on b1 above).
 
@@ -1013,6 +1008,7 @@ list below with what was observed.
 
 | Shipped | What to look for |
 | --- | --- |
+| next | **A closed arrow is one line for the keys** (staging's line editor, 2026-12-19, "keys skip it"): it opens or closes only when pressed. Down from its title goes below what it hides, Up from below lands on its title; Backspace at the start of the line under it goes to the end of its title, deleting nothing; Delete at the end of its title does nothing. On the phone: the same with the keyboard's arrows if any, and Backspace. |
 | next | **Scrollbar drag on a long list** (2026-12-19, "it stutters and takes a long time going where your thumb went"): on the phone, in a 4000-line note or list, hold the bar and throw it to the bottom in one go -- the list keeps up with the thumb and lands where it is let go. The list now moves once a frame, to where the finger is then, and the handle no longer reads the page's layout on every scroll. Not seen on a phone yet: the browser pane draws no frames while hidden. |
 | next | **Save image** (2026-12-19): right-click a picture block (hold on a phone) > Save image, on the Canvas and in Simple Note, and Save image / Save cropped in the picture viewer: the picture lands in Downloads on the phone, as a download on the PC apps -- as a screenshot does. A picture from a website saves our copy. |
 | next | **Pasting a picture copied on a website** (2026-12-19): on the Android and Linux apps, copy a picture on Pinterest and paste it into Single Note (or any note): it goes in, and gets its copy beside the link. On the Canvas, away from a block, it becomes a picture block. A copied picture address (ending .jpg/.png/.webp...) pastes as the picture too. |

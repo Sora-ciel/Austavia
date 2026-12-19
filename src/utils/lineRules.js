@@ -284,3 +284,52 @@ export function numbers(lines) {
     return null;
   });
 }
+
+// ── A closed arrow is one line for the keys ─────────────────────────────
+//
+// Decided by Sora, 2026-12-19 ("the arrow, we said keys skip it"): a closed
+// arrow opens or closes only when it is pressed. It used to open by itself
+// when the caret landed in the lines it hides (foldingArrowOf, the folds
+// rule -- so nobody wrote into writing they could not see). The same promise
+// is kept another way: the caret never goes in. lineExtensions.js and
+// lineInput.js carry these out.
+
+/** The last line a closed arrow at `title` hides, by index. */
+function lastHidden(lines, title) {
+  const level = lines[title]?.level || 0;
+  let end = title;
+  for (let j = title + 1; j < lines.length && (lines[j].level || 0) > level; j++) end = j;
+  return end;
+}
+
+/**
+ * Where the caret goes when it lands on line `i` hidden by a closed arrow,
+ * coming from line `from`: past the arrow going down (the first line after
+ * what it hides, or its title at the very end), its title going up. Null
+ * when line `i` is not hidden. `at` is 'start' or 'end' of that line.
+ */
+export function caretPastFold(lines, i, { from = i } = {}) {
+  const title = foldingArrowOf(lines, i);
+  if (title < 0) return null;
+  // Coming from the title or above: going down, past what it hides.
+  if (from <= title) {
+    const after = lastHidden(lines, title) + 1;
+    return after < lines.length ? { line: after, at: 'start' } : { line: title, at: 'end' };
+  }
+  // Coming from below: going up, onto the title.
+  return { line: title, at: 'end' };
+}
+
+/** Backspace at the start of line `i`: to the end of a closed arrow's title above it, deleting nothing; else null. */
+export function backspaceAtFold(lines, i) {
+  if (i <= 0) return null;
+  const title = foldingArrowOf(lines, i - 1);
+  if (title >= 0 && foldingArrowOf(lines, i) < 0) return { line: title, at: 'end' };
+  if (lines[i - 1]?.arrow === 'closed' && (lines[i].level || 0) <= (lines[i - 1].level || 0)) return { line: i - 1, at: 'end' };
+  return null;
+}
+
+/** Delete at the end of line `i`: true when it is a closed arrow's title, which takes nothing from below. */
+export function deleteAtFold(lines, i) {
+  return lines[i]?.arrow === 'closed' && lastHidden(lines, i) > i;
+}

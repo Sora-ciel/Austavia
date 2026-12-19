@@ -290,3 +290,42 @@ test('Enter at the end of an arrow title still makes a line when the first one i
 test('Enter in the middle of an arrow title still carries the rest of it inside', () => {
   assert.deepEqual(afterEnter(line({ arrow: 'open' }), { empty: false, atEnd: false, nextEmptyInside: true }), { split: line({ level: 1 }) });
 });
+
+// Decided by Sora, 2026-12-19 ("the arrow, we said keys skip it"): a closed
+// arrow opens or closes only when it is pressed. It used to open by itself
+// whenever the caret landed in the lines it hides (the folds rule). Now the
+// keys treat a closed arrow as one line: the caret never goes in, and the
+// hidden writing is never typed into or deleted.
+import { caretPastFold, backspaceAtFold, deleteAtFold } from '../src/utils/lineRules.js';
+
+const folded = () => [line({ arrow: 'closed' }), line({ level: 1 }), line({ level: 1 }), plain, plain];
+
+test('going down from a closed arrow skips the lines it hides', () => {
+  assert.deepEqual(caretPastFold(folded(), 1, { from: 0 }), { line: 3, at: 'start' });
+});
+
+test('going up into a closed arrow lands on its title, at the end', () => {
+  assert.deepEqual(caretPastFold(folded(), 2, { from: 3 }), { line: 0, at: 'end' });
+});
+
+test('a caret not in hidden lines stays where it is', () => {
+  assert.equal(caretPastFold(folded(), 3, { from: 4 }), null);
+  const open = [line({ arrow: 'open' }), line({ level: 1 }), plain];
+  assert.equal(caretPastFold(open, 1, { from: 0 }), null);
+});
+
+test('a closed arrow at the very end: going down stays on its title', () => {
+  const lines = [plain, line({ arrow: 'closed' }), line({ level: 1 })];
+  assert.deepEqual(caretPastFold(lines, 2, { from: 1 }), { line: 1, at: 'end' });
+});
+
+test('Backspace at the start of the line under a closed arrow goes to the end of its title, deleting nothing', () => {
+  assert.deepEqual(backspaceAtFold(folded(), 3), { line: 0, at: 'end' });
+  assert.equal(backspaceAtFold(folded(), 4), null, 'not under an arrow');
+});
+
+test('Delete at the end of a closed arrow\'s title does nothing', () => {
+  assert.equal(deleteAtFold(folded(), 0), true);
+  assert.equal(deleteAtFold([line({ arrow: 'open' }), line({ level: 1 })], 0), false);
+  assert.equal(deleteAtFold(folded(), 3), false);
+});
