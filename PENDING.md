@@ -23,6 +23,10 @@ each off in the commit that lands it.
    wide picture, the background of the theme chosen on that device -- the
    theme is per device, so three devices can show three. Sora is asking
    them again with proof (all synced, same folder, which theme on each).
+   **Found and fixed 2026-12-19:** the Canvas chose its picture by width alone
+   when it opened (1024px or less: the tall one), unlike every other mode;
+   a tablet held sideways showed the tall picture, or none, on the Canvas
+   only. The likeliest cause of the tablet's own background.
 6. **Crop a background picture** with the crop part pictures already use, to
    choose what shows.
 10. **Picture sync, probable bug:** on a synced account, a folder whose

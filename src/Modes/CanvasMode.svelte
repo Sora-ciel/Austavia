@@ -56,8 +56,15 @@
   // Worked out here rather than passed in, the same way Single Note does it —
   // a wallpaper can differ between a phone and a desktop, and the mode that
   // draws it is the one that knows which screen it is on.
+  // By the screen's shape, as every other mode and a resize here already
+  // chose (usesPortraitBackground). It started by width alone, so a screen
+  // 1024px wide or less held sideways -- a tablet, a small laptop -- opened
+  // the Canvas on the tall picture, or none, while every other mode showed
+  // the wide one (found 2026-12-19, looking into "three different
+  // backgrounds" on a tablet, a PC and a phone).
   let isMobileViewport =
-    typeof window !== 'undefined' && window.innerWidth <= MOBILE_BREAKPOINT;
+    typeof window !== 'undefined' &&
+    usesPortraitBackground({ width: window.innerWidth, height: window.innerHeight });
 
   let scale = 1;
   let lastDistance = null;
