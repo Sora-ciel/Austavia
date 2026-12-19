@@ -27,12 +27,6 @@ each off in the commit that lands it.
    when it opened (1024px or less: the tall one), unlike every other mode;
    a tablet held sideways showed the tall picture, or none, on the Canvas
    only. The likeliest cause of the tablet's own background.
-## Sora's list, 2026-12-19, evening
-
-1. **Some songs break going on to the next one when they play to the end** --
-   "NF - FEAR" (Sora's file, ~/Music/NF - FEAR(MP3_160K).mp3, theirs: used
-   locally only).
-
 ## A picture block lost its picture -- first, before any release (2026-12-19)
 
 Sora, after staging b3-b5 on the phone: "an image I had in the image block
@@ -1091,6 +1085,7 @@ list below with what was observed.
 
 | Shipped | What to look for |
 | --- | --- |
+| next | **A song with damaged frames goes on to the next** (2026-12-19): on the phone, play NF's FEAR and Sewerperson's Treehouse to their ends -- at 4:27 and 3:11, where they used to stop, the next song starts. Cause, reproduced in the browser with Sora's file: Chrome's decoder (Android's webview too) stops on damaged frames near the end ("mpa: huffman decode overrun" at 4:27.5) with a decode error; only "ended" moved on. Sync log: "a song stopped on an error". Three songs failing in a row stop the music. |
 | next | **Shuffle, once through the pool** (2026-12-19): with shuffle on in a playlist, skip forward through it -- no song comes back until every one has played; then a new round, never starting on the song just heard. Back still goes back through what was heard. Survives a restart. |
 | next | **Copy To Do / Done as Markdown** (2026-12-19): in Task mode, right-click (hold) the list's empty space: Copy as Markdown (everything, not-done first), Copy To Do as Markdown, Copy Done as Markdown. Not seen in a browser -- the signed-in test folder had no task list, and none was made in Sora's account. |
 | staging 0.8.703-b6 (APK and .deb, 2026-12-19) | A day of ordinary use on the phone and the PC before the full release. Carries the lost-picture fixes (the merge keeps missing pictures and writing, saving is one step, a missing stored file is marked and filled from the cloud on upload), the retry back-off, a day of sync log, and Playlist's list. If anything goes missing: Settings > Sync log on both devices, before anything else. |

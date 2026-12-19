@@ -174,6 +174,7 @@
     STORAGE_KEY as SHUFFLE_PATH_KEY,
     EMPTY as EMPTY_SHUFFLE
   } from './utils/shuffleHistory.js';
+  import { afterPlaybackError } from './utils/playbackErrors.js';
   import { steadyWallpaperHeight, isTyping, keyboardIsUp, barStepsAside } from './utils/wallpaperViewport.js';
   import { screenshotFileName, canCopyImage, deliveryMessage, captureScale, screenScale, listScale, listCaptureHeight, withinTime, CAPTURE_DEADLINES, SCREENSHOT_EVENT } from './utils/screenshotDelivery.js';
   import { playerClickAction } from './utils/playerClicks.js';
@@ -1881,6 +1882,24 @@
     }
     playerExpanded = false;
     persistMusicResume(null);
+  }
+
+  // A song that stops on an error goes on to the next, as if it had ended
+  // (utils/playbackErrors.js; 2026-12-19, Fear and Treehouse stopping at 4:27
+  // and 3:11 on damaged frames). Songs failing one after another are counted,
+  // and the count clears once one has played a few seconds.
+  let playbackFailuresInARow = 0;
+  function onAudioError() {
+    const what = afterPlaybackError({ code: audioEl?.error?.code, failuresInARow: playbackFailuresInARow });
+    if (what === 'ignore') return;
+    logSync('save', '', 'a song stopped on an error', { code: audioEl?.error?.code, at: Math.round(audioEl?.currentTime || 0), then: what });
+    if (what === 'next') {
+      playbackFailuresInARow += 1;
+      stepMusic(1);
+    }
+  }
+  function notePlayedProperly() {
+    if (playbackFailuresInARow && (audioEl?.currentTime || 0) > 3) playbackFailuresInARow = 0;
   }
 
   function stepMusic(offset) {
@@ -9752,13 +9771,14 @@ ${failures.length} could not be uploaded: ${failures.map(f => f.fileName).join('
 <!-- Outside .app so it is never unmounted by a mode change. -->
 <audio
   bind:this={audioEl}
-  on:ended={() => stepMusic(1)}
+  on:ended={() => { playbackFailuresInARow = 0; stepMusic(1); }}
+  on:error={onAudioError}
   on:play={() => (isPlaying = true)}
   on:pause={() => { isPlaying = false; rememberPlaybackPosition(); releaseAudioSoon(); }}
   on:loadedmetadata={() => { applyResumePosition(); syncMusicTime(); tellTheNotification(); }}
   on:durationchange={() => { syncMusicTime(); tellTheNotification(); }}
   on:seeked={() => { syncMusicTime(); tellTheNotification(); }}
-  on:timeupdate={() => { if (audioReleased) return; syncMusicTime(); throttledRememberPosition(); reportPositionIfItMoved(); }}
+  on:timeupdate={() => { if (audioReleased) return; syncMusicTime(); throttledRememberPosition(); reportPositionIfItMoved(); notePlayedProperly(); }}
   preload="metadata"
   hidden
 ></audio>
