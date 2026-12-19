@@ -311,7 +311,7 @@ describe('adding a wallpaper', () => {
   it('a wallpaper put into a folder that had none starts at 25%', () => {
     assert.equal(NEW_BACKGROUND_OPACITY, 25);
     assert.deepEqual(addBackgroundPatch({}, 'backgroundImage', 'data:a'),
-      { backgroundImage: 'data:a', bgThemeOptOut: false, bgOpacity: 25 });
+      { backgroundImage: 'data:a', bgThemeOptOut: false, bgCrop: null, bgOpacity: 25 });
   });
   it('adding the other screen\'s picture leaves the strength somebody already chose', () => {
     const patch = addBackgroundPatch({ backgroundImage: 'data:a', bgOpacity: 70 }, 'backgroundImageMobile', 'data:b');
@@ -324,4 +324,38 @@ describe('adding a wallpaper', () => {
   it('a folder that never saved a strength keeps showing its picture at full', () => {
     assert.equal(BACKGROUND_DEFAULTS.bgOpacity, 100);
   });
+});
+
+// Asked 2026-12-17, and wanted -- not an accident: "Being able to crop
+// background images so that you can better choose how an image is shown as
+// background, using the crop component." The crop is the folder's, beside
+// its picture, so it syncs; the wide and the tall picture each have their own.
+import { backgroundCropKey, cropBackgroundPatch, addBackgroundPatch as addPatch, backgroundLayerStyle as layerStyle } from '../src/utils/modeBackground.js';
+
+it('a background picture can be cropped, and the crop is kept with the folder', () => {
+  const s = normalizeBackgroundSettings({ backgroundImage: 'a.png', bgCrop: { x: 0.1, y: 0.2, w: 0.5, h: 0.5 } });
+  assert.deepEqual(s.bgCrop, { x: 0.1, y: 0.2, w: 0.5, h: 0.5 });
+  assert.equal(s.bgCropMobile, null);
+});
+
+it('the background is drawn cut to its crop, on the screen it belongs to', () => {
+  const settings = { backgroundImage: 'wide.png', backgroundImageMobile: 'tall.png', bgCrop: { x: 0, y: 0, w: 0.5, h: 1 } };
+  assert.deepEqual(layerStyle(settings, { isMobile: false }).crop, { x: 0, y: 0, w: 0.5, h: 1 });
+  assert.equal(layerStyle(settings, { isMobile: true }).crop, null);
+});
+
+it('the wide and the tall picture each keep their own crop', () => {
+  assert.equal(backgroundCropKey('backgroundImage'), 'bgCrop');
+  assert.equal(backgroundCropKey('backgroundImageMobile'), 'bgCropMobile');
+  assert.deepEqual(cropBackgroundPatch('backgroundImageMobile', { x: 0, y: 0, w: 1, h: 0.5 }), { bgCropMobile: { x: 0, y: 0, w: 1, h: 0.5 } });
+});
+
+it('a new picture starts uncropped', () => {
+  const patch = addPatch({ backgroundImage: 'old.png', bgCrop: { x: 0, y: 0, w: 0.5, h: 0.5 } }, 'backgroundImage', 'new.png');
+  assert.equal(patch.bgCrop, null);
+});
+
+it('a theme\'s own background is never cut to a crop meant for the folder\'s picture', () => {
+  const settings = { backgroundImage: 'theme.png', backgroundFromTheme: true, bgCrop: { x: 0, y: 0, w: 0.5, h: 0.5 } };
+  assert.equal(layerStyle(settings, { isMobile: false }).crop, null);
 });

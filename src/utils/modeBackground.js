@@ -8,6 +8,8 @@
 // Pure, so the clamping and the awkward legacy case below can be tested
 // without a browser.
 
+import { normalizeCrop } from './crop.js';
+
 export const BACKGROUND_DEFAULTS = {
   backgroundImage: '',
   backgroundImageMobile: '',
@@ -35,7 +37,13 @@ export const BACKGROUND_DEFAULTS = {
   imagesFollowChosen: false,
   // Set when somebody removes a background a theme supplied, so it stays
   // removed for this folder instead of coming straight back on next render.
-  bgThemeOptOut: false
+  bgThemeOptOut: false,
+  // The part of each picture shown, { x, y, w, h } as fractions (utils/crop.js),
+  // or null for the whole picture. Asked 2026-12-17: "being able to crop
+  // background images so that you can better choose how an image is shown".
+  // The folder's, so it syncs; the wide and the tall picture have one each.
+  bgCrop: null,
+  bgCropMobile: null
 };
 
 function clampRange(value, min, max, fallback) {
@@ -75,6 +83,8 @@ export function normalizeBackgroundSettings(raw = {}, { keepImage = value => val
     bgLuminosity: clampRange(given.bgLuminosity, 0, 200, BACKGROUND_DEFAULTS.bgLuminosity),
     bgSize: given.bgSize === 'contain' ? 'contain' : 'cover',
     bgThemeOptOut: given.bgThemeOptOut === true,
+    bgCrop: normalizeCrop(given.bgCrop),
+    bgCropMobile: normalizeCrop(given.bgCropMobile),
     imageOpacity: clampRange(given.imageOpacity, 0, 100, BACKGROUND_DEFAULTS.imageOpacity),
     imageLuminosity: clampRange(given.imageLuminosity, 0, 200, BACKGROUND_DEFAULTS.imageLuminosity),
     // Only a folder that says so follows. A folder that never said is on the
@@ -178,9 +188,20 @@ export const NEW_BACKGROUND_OPACITY = 25;
 export function addBackgroundPatch(settings, key, src) {
   const s = settings || {};
   const hadPicture = Boolean(s.backgroundImage || s.backgroundImageMobile);
-  const patch = { [key]: src, bgThemeOptOut: false };
+  // A new picture starts whole: the old one's crop means nothing on it.
+  const patch = { [key]: src, bgThemeOptOut: false, [backgroundCropKey(key)]: null };
   if (!hadPicture) patch.bgOpacity = NEW_BACKGROUND_OPACITY;
   return patch;
+}
+
+/** Where a picture slot's crop is kept: `bgCrop` for the wide one, `bgCropMobile` for the tall. */
+export function backgroundCropKey(imageKey) {
+  return imageKey === 'backgroundImageMobile' ? 'bgCropMobile' : 'bgCrop';
+}
+
+/** What to save when a slot's picture is cropped (null: the whole picture again). */
+export function cropBackgroundPatch(imageKey, crop) {
+  return { [backgroundCropKey(imageKey)]: normalizeCrop(crop) };
 }
 
 /** Which of the two images this screen should show. */
@@ -210,8 +231,13 @@ export function backgroundLayerStyle(settings, { isMobile = false } = {}) {
   if (blur > 0) filters.push(`blur(${blur}px)`);
   if (luminosity !== 100) filters.push(`brightness(${luminosity / 100})`);
 
+  // A theme's own background is not the folder's picture, and the folder's
+  // crop is not for it.
+  const crop = s.backgroundFromTheme ? null : normalizeCrop(isMobile ? s.bgCropMobile : s.bgCrop);
+
   return {
     image,
+    crop,
     opacity,
     filter: filters.length ? filters.join(' ') : 'none',
     size: s.bgSize === 'contain' ? 'contain' : 'cover',

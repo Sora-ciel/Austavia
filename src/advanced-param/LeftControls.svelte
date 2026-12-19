@@ -8,7 +8,8 @@
   import ModeIcon from "../components/ModeIcon.svelte";
   import { getBlockDefinitions, getBlockDefinition } from "../components/blockRegistry.js";
   import { snapToNeutral } from '../utils/sliderSnap.js';
-  import { addBackgroundPatch, usesPortraitBackground } from '../utils/modeBackground.js';
+  import { addBackgroundPatch, usesPortraitBackground, backgroundCropKey, cropBackgroundPatch } from '../utils/modeBackground.js';
+  import CropEditor from '../components/CropEditor.svelte';
   import { fitControls } from '../utils/controlsOverflow.js';
   import { readAsDataUrl } from '../utils/dataUrl.js';
 
@@ -394,6 +395,24 @@
     if (!(await mayUseBackground(src.length))) return;
     setBgSetting(addBackgroundPatch(backgroundSettings, key, src));
   }
+  // Cropping the background (asked 2026-12-17: "being able to crop
+  // background images so that you can better choose how an image is shown as
+  // background, using the crop component"): the crop editor pictures use,
+  // saved beside this screen's picture in the folder (utils/modeBackground.js).
+  // Reset then Crop is the whole picture again.
+  let croppingBg = false;
+  let croppingKey = 'backgroundImage';
+  let croppingSrc = '';
+  function startBgCrop() {
+    croppingKey = bgImageKey;
+    croppingSrc = bgImage;
+    croppingBg = true;
+  }
+  function applyBgCrop(crop) {
+    croppingBg = false;
+    setBgSetting(cropBackgroundPatch(croppingKey, crop));
+  }
+
   function clearBgImage() {
     // Clearing the slot is enough for an image the reader picked, but a
     // background the theme supplied isn't stored in the file at all — it has
@@ -402,7 +421,7 @@
       setBgSetting({ backgroundImage: '', backgroundImageMobile: '', bgThemeOptOut: true });
       return;
     }
-    setBgSetting({ [bgImageKey]: '' });
+    setBgSetting({ [bgImageKey]: '', [backgroundCropKey(bgImageKey)]: null });
   }
 
   function checkWidth() {
@@ -1386,6 +1405,9 @@ onMount(() => {
                 {bgImage ? 'Change image' : 'Choose image'}
                 <input type="file" accept="image/*" on:change={onBgFileChange} hidden />
               </label>
+              {#if bgImage && !backgroundSettings?.backgroundFromTheme}
+                <button class="bg-clear-btn" on:click={startBgCrop}>Crop</button>
+              {/if}
               {#if bgImage}
                 <button class="bg-clear-btn" on:click={clearBgImage}>Remove</button>
               {/if}
@@ -1470,3 +1492,12 @@ onMount(() => {
       </div>
   {/if}
 {/snippet}
+
+{#if croppingBg}
+  <CropEditor
+    src={croppingSrc}
+    crop={backgroundSettings?.[backgroundCropKey(croppingKey)] || null}
+    on:apply={(e) => applyBgCrop(e.detail)}
+    on:close={() => (croppingBg = false)}
+  />
+{/if}

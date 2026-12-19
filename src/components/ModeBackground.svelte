@@ -16,9 +16,32 @@
   export let isMobile = false;
 
   $: layer = backgroundLayerStyle(settings, { isMobile });
+
+  // A cropped background (asked 2026-12-17) is drawn as a window on the part
+  // kept, the way a cropped picture is (CroppedPicture.svelte): an SVG whose
+  // view is the crop, filling the layer as cover or contain does. It needs
+  // the picture's own size, read once it loads.
+  let natural = { src: '', w: 0, h: 0 };
+  $: if (layer?.crop && layer.image !== natural.src && typeof Image !== 'undefined') {
+    const src = layer.image;
+    const probe = new Image();
+    probe.onload = () => { natural = { src, w: probe.naturalWidth, h: probe.naturalHeight }; };
+    probe.src = src;
+  }
+  $: cut = layer?.crop && natural.src === layer.image && natural.w ? layer.crop : null;
 </script>
 
-{#if layer}
+{#if layer && cut}
+  <svg
+    class="mode-bg-layer"
+    aria-hidden="true"
+    viewBox="{cut.x * natural.w} {cut.y * natural.h} {cut.w * natural.w} {cut.h * natural.h}"
+    preserveAspectRatio={layer.size === 'contain' ? 'xMidYMid meet' : 'xMidYMid slice'}
+    style="opacity: {layer.opacity}; filter: {layer.filter}; inset: -{layer.bleed}px; width: calc(100% + {2 * layer.bleed}px); height: calc(100% + {2 * layer.bleed}px);"
+  >
+    <image href={layer.image} width={natural.w} height={natural.h} />
+  </svg>
+{:else if layer}
   <div
     class="mode-bg-layer"
     aria-hidden="true"

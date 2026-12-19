@@ -27,8 +27,6 @@ each off in the commit that lands it.
    when it opened (1024px or less: the tall one), unlike every other mode;
    a tablet held sideways showed the tall picture, or none, on the Canvas
    only. The likeliest cause of the tablet's own background.
-6. **Crop a background picture** with the crop part pictures already use, to
-   choose what shows.
 10. **Picture sync, probable bug:** on a synced account, a folder whose
     background picture has not been given its address yet does not show the
     background on the other device.
@@ -999,6 +997,7 @@ list below with what was observed.
 
 | Shipped | What to look for |
 | --- | --- |
+| next | **Cropping a background** (2026-12-17): Bg panel > Crop opens the same crop editor as pictures; Crop keeps that part, filling the screen (or whole, with Contain); Reset then Crop is the whole picture again. The wide and the tall picture keep a crop each, and it syncs: crop on the PC, open the folder on another device held the same way. A new picture starts uncropped. Single Note's search page still shows folders' backgrounds uncropped. |
 | next full release | **Update in Settings** (2026-12-19): the first line of Settings says "Austavia 0.8.70x" and "Up to date". Once the release after the one that brings this is live (GitHub release first, then the site), an older install says "0.8.70y is out" with Download (the APK on the phone, the .deb on Linux, the setup .exe on Windows, in the system browser) or Load (the site). Staging never offers one. The site's new headers (firebase.json: version.json and index.html not cached) go out with that deploy. |
 | next | **Calendar** (2026-12-17): Ctrl+wheel or a pinch makes an hour up to 360px tall (was 200), kept on the device, and it still opens around now. A block's top and bottom edges are 10px to take hold of (were 6px). Press under a block that ends within 15 minutes above: the new block starts where it ends; further down, it starts a little above the finger (10 minutes up, to the quarter hour). |
 | next | **Room past the last block on the Canvas** (2026-12-17): Shift + wheel (or the right button) takes the right-most block to the middle of the screen and past; the wheel takes the lowest one to the middle. Every wheel scroll on the Canvas glides now, both ways, on every device: check it does not feel slow on a touchpad, and that a block that is not focused still never scrolls itself. |
