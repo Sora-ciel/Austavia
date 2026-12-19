@@ -177,7 +177,7 @@
   import { steadyWallpaperHeight, isTyping, keyboardIsUp, barStepsAside } from './utils/wallpaperViewport.js';
   import { screenshotFileName, canCopyImage, deliveryMessage, captureScale, screenScale, listScale, listCaptureHeight, withinTime, CAPTURE_DEADLINES, SCREENSHOT_EVENT } from './utils/screenshotDelivery.js';
   import { playerClickAction } from './utils/playerClicks.js';
-  import { pasteKind, plainTextAsHtml, pasteIsForWriting, isMiddleClickPaste } from './utils/pasteIntent.js';
+  import { pasteKind, webPicturesPasted, plainTextAsHtml, pasteIsForWriting, isMiddleClickPaste } from './utils/pasteIntent.js';
   import { sanitizeRichText } from './utils/sanitizeRichText.js';
   import { wallpaperPaint, wallpaperRect, isWallpaperLayer, wallpaperSettingsFor, WALLPAPER_LAYER_CLASSES, freshCopyUrl } from './utils/screenshotWallpaper.js';
   import { JOURNAL_KEY, journalEntry, appendLaunch } from './utils/storageJournal.js';
@@ -5194,6 +5194,29 @@
         console.error('Failed to read a picture:', error);
       }
     }
+    await placeMediaBlocks(made);
+  }
+
+  /**
+   * Pictures from websites pasted onto the Canvas (pasteIntent.js 'webImage',
+   * 2026-12-19): picture blocks holding the link, placed as files are; each
+   * then keeps a copy of ours beside its link (ImgBlock, utils/webPictures.js).
+   */
+  async function addWebPictureBlocks(urls) {
+    const made = [];
+    for (const url of urls) {
+      try {
+        const natural = await loadMediaNaturalSize(url, false);
+        made.push({ src: url, size: getFittedMediaBlockSize(natural.width, natural.height) });
+      } catch {
+        made.push({ src: url, size: getFittedMediaBlockSize(300, 200) });
+      }
+    }
+    await placeMediaBlocks(made);
+  }
+
+  /** New picture and video blocks, `made` as [{ src, size }], placed together and undone in one step. */
+  async function placeMediaBlocks(made) {
     if (!made.length) return;
 
     const items = made.map(m => placementItem(m.size.width, m.size.height, 'image'));
@@ -5404,6 +5427,8 @@
     try {
       if (kind === 'image') {
         await addMediaBlocksFromFiles(imageItems.map(item => item.getAsFile()).filter(Boolean));
+      } else if (kind === 'webImage') {
+        await addWebPictureBlocks(webPicturesPasted({ html, text }));
       } else if (kind === 'html') {
         // One block, as it was copied: lists, headings, pictures and all.
         // Through the same allowlist task text uses, since this came from

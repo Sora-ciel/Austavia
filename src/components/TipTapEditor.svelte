@@ -14,7 +14,7 @@
   import { shortcutFor, refusedIn, listSwitch, onlyRemovesMarker } from '../utils/markdownShortcuts.js';
   import { fitSeparatorsTogether } from '../utils/separatorFit.js';
   import { imagesFrom, hasImage } from '../utils/pastedImages.js';
-  import { pasteKind } from '../utils/pasteIntent.js';
+  import { pasteKind, webPicturesPasted } from '../utils/pasteIntent.js';
   import {
     initTextHistory,
     breakTextStep,
@@ -636,7 +636,15 @@
    */
   function handleImagePaste(view, event) {
     const clipboard = event?.clipboardData;
-    if (!hasImage(clipboard)) return false;
+    if (!clipboard) return false;
+    // A picture from a website comes with no file at all on Android and the
+    // Linux app, so what the paste is gets asked before "is there a picture
+    // file" (it returned here first, and the paste fell through to the
+    // editor, which dropped it -- 2026-12-19).
+    if (!hasImage(clipboard) && pasteKind({
+      html: clipboard.getData?.('text/html') || '',
+      text: clipboard.getData?.('text/plain') || ''
+    }) !== 'webImage') return false;
 
     // Unless the picture is a preview of what was really copied. Word, Google
     // Docs and the like put a rendered image of the selection beside the real
@@ -648,6 +656,24 @@
       text: clipboard.getData?.('text/plain') || '',
       imageCount: imagesFrom(clipboard).length
     });
+    // Pictures from websites with no file (how a copied picture comes on
+    // Android and the Linux app): put in as pictures, each then keeping a
+    // copy of ours beside its link (nodes.js, utils/webPictures.js). Reported
+    // 2026-12-19 -- the newer editor dropped them, so nothing was pasted.
+    if (kind === 'webImage') {
+      event.preventDefault();
+      const urls = webPicturesPasted({
+        html: clipboard.getData?.('text/html') || '',
+        text: clipboard.getData?.('text/plain') || ''
+      });
+      // After the paste is answered, as a pasted file is: inserted during
+      // it, the picture did not land.
+      setTimeout(() => {
+        if (!editor || editor.isDestroyed) return;
+        for (const src of urls) editor.chain().focus().setImage({ src }).run();
+      }, 0);
+      return true;
+    }
     if (kind !== 'image') return false;
 
     // The picture wins over whatever came with it. Copying an image in a

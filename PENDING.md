@@ -60,9 +60,6 @@ each off in the commit that lands it.
 2. **Save image does nothing** -- from the right-click menu and the picture
    pop-up, on the phone and the apps (the site not known). "I think we should
    use the same thing the screenshot button uses."
-3. **Pasting a picture into Single Note no longer works** on the Android and
-   Linux apps ("I can't add a Pinterest image by pasting ... like I used to").
-   A regression -- and it blocks trying the web pictures copy.
 4. Scrollbar stutter and the phone's calendar sheet: to do now (Sora's notes
    on b1 above).
 
@@ -1025,6 +1022,7 @@ list below with what was observed.
 
 | Shipped | What to look for |
 | --- | --- |
+| next | **Pasting a picture copied on a website** (2026-12-19): on the Android and Linux apps, copy a picture on Pinterest and paste it into Single Note (or any note): it goes in, and gets its copy beside the link. On the Canvas, away from a block, it becomes a picture block. A copied picture address (ending .jpg/.png/.webp...) pastes as the picture too. |
 | staging 0.8.703-b2 (APK, 2026-12-19) | b1 plus: kept pictures switch at once (0c8e5fc), pictures from the web keep a copy (117c2b1). Built; not yet installed (the phone was unplugged). |
 | next | **Pictures from the web, link and copy** (2026-12-19, docs/superpowers/specs/2026-12-19-web-pictures-design.md): open the folder with the six Pinterest pictures on the phone (or the PC app) with wifi: each gets our copy beside its link -- Settings > Advanced > Pictures from the web > Keep a copy, on by default, shows the copy; off shows the site's link, and the copy when the link fails. Then offline after a restart: all six show. Paste a picture from Pinterest into a note, and make a picture block from a web picture: the same. The website copies nothing itself (the page may not fetch from Pinterest); a device with the app does, and the copy syncs. |
 | staging 0.8.703-b1 (APK, 2026-12-19) | Installed on Sora's phone (Arial Staging). Carries every "next" row below: scrollbars, task selection, rename keyboard, Enter in tasks, Canvas room, calendar, update line (staging shows none), background crop, newcomer pages, pictures kept on the device. |

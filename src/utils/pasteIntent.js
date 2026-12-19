@@ -49,8 +49,28 @@ export function htmlHasImage(html) {
   return /<img\b[^>]*\bsrc\s*=/i.test(String(html || ''));
 }
 
+import { isWebPicture } from './webPictures.js';
+
+const PICTURE_ADDRESS = /\.(jpe?g|png|gif|webp|avif|bmp)(\?|#|$)/i;
+
 /**
- * What a paste is: 'image', 'html', 'text' or 'none'.
+ * The pictures from websites a paste is, when it is nothing else: the <img>
+ * markup a copied picture comes as on Android and the Linux app (no file),
+ * or a copied picture address. Reported 2026-12-19: "I can't add a Pinterest
+ * image by pasting on the Android and Linux app ... like I used to."
+ */
+export function webPicturesPasted({ html = '', text = '' } = {}) {
+  if (textOfHtml(html)) return [];
+  const fromHtml = [...String(html || '').matchAll(/<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']/gi)]
+    .map(m => m[1].replace(/&amp;/g, '&'));
+  if (fromHtml.length) return fromHtml.every(isWebPicture) ? fromHtml : [];
+  const address = String(text || '').trim();
+  if (!/\s/.test(address) && isWebPicture(address) && PICTURE_ADDRESS.test(new URL(address).pathname)) return [address];
+  return [];
+}
+
+/**
+ * What a paste is: 'image', 'webImage', 'html', 'text' or 'none'.
  *
  * `imageCount` is how many picture files the clipboard carries.
  */
@@ -62,6 +82,10 @@ export function pasteKind({ html = '', text = '', imageCount = 0 } = {}) {
 
   // A picture file, with nothing but its own markup or path beside it.
   if (imageCount > 0) return 'image';
+
+  // Pictures from websites and nothing else, with no file: put in as
+  // pictures (webPicturesPasted), each then keeping a copy of ours.
+  if (webPicturesPasted({ html, text }).length) return 'webImage';
 
   // Only pictures in the HTML, and no file -- a picture copied out of a note.
   if (htmlHasImage(html)) return 'html';
