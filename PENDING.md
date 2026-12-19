@@ -45,8 +45,21 @@ each off in the commit that lands it.
 3. **Newcomer pages, later** ("when we have nothing else to do or when I
    think about it"): pages of examples, and maybe a seasonal page -- the
    community's page, shown one day each month.
-4. **Pictures offline still missing** on 0.8.703-b1. Sora sent the folder
-   (A_Home.json, personal: read locally only, never committed or quoted).
+4. **Pictures offline** on 0.8.703-b1: checked on the phone over USB the
+   same day. Every cloud picture had its copy kept (62); offline after a
+   restart all 12 on screen showed from the copies ("this time it worked").
+   What was left -- a picture looked for before its copy existed kept its
+   link until a restart -- fixed in 0c8e5fc.
+5. **Pictures pasted from the web stay web links.** Sora's folder has six
+   pictures in writing that are links to i.pinimg.com: shown from
+   Pinterest, never uploaded to our cloud, gone offline or if Pinterest
+   drops them. Sora: "I thought they would [be synced by our cloud as an
+   image] ... if Pinterest removes the image then the image will disappear."
+   They should be kept as our own pictures. The catch: Pinterest does not
+   let a page fetch its pictures (no Access-Control-Allow-Origin, checked
+   2026-12-19), so the webview cannot download them itself -- it needs the
+   native side (Android's own HTTP, the desktop apps' Rust) or, on the
+   website, a server that fetches for it. To decide with Sora.
 
 ## Bloat, measured 2026-11-21
 
