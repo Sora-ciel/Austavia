@@ -60,6 +60,13 @@ each off in the commit that lands it.
    2026-12-19), so the webview cannot download them itself -- it needs the
    native side (Android's own HTTP, the desktop apps' Rust) or, on the
    website, a server that fetches for it. To decide with Sora.
+   **Direction, 2026-12-19:** both, by choice. Sora: "we should be able to
+   want [it] from the link, because it might be a way to change that image
+   everywhere if you want, from the sites where you pasted it. But you
+   should also be able to choose to have it permanent." So a web picture is
+   either *linked* (follows the site) or *kept* (our copy, synced, the site
+   can no longer touch it). Open: which one a paste gives, and what a linked
+   one shows offline or once the site drops it.
 
 ## Bloat, measured 2026-11-21
 
