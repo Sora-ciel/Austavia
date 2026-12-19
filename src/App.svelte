@@ -9427,6 +9427,8 @@ ${failures.length} could not be uploaded: ${failures.map(f => f.fileName).join('
     {#if showRightControls}
     <div class="right-controls">
       <RightControls
+        {channel}
+        versionLabel={shownVersion}
         on:openControlsLayout={() => (showControlsLayout = true)}
         {collectDiagnostics}
         {typeScales}

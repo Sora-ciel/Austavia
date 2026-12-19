@@ -3,6 +3,9 @@
   import AdvancedSettingsPage from './AdvancedSettingsPage.svelte';
   import { DEFAULT_SCALES } from '../utils/typeScale.js';
   export let typeScales = DEFAULT_SCALES;
+  // Which Austavia this is, and its version as shown (utils/releaseChannel.js).
+  export let channel = 'production';
+  export let versionLabel = '';
   export let folderSnapshots = [];
   export let currentSaveName = '';
   export let savedList = [];
@@ -89,6 +92,7 @@
   import { upgradeOffer, portalUrlFor } from '../utils/checkout.js';
   // Payment pages go to the system browser on the desktop app; see the file.
   import { openPaymentLink } from '../utils/externalLinks.js';
+  import UpdateLine from '../components/UpdateLine.svelte';
   import { subscriptionView } from '../utils/subscriptionStatus.js';
 
   // Sync writes down what it decided; this is where you read it. There is no
@@ -740,6 +744,11 @@
           on:back={() => (settingsPage = 'main')}
         />
       {:else}
+        <!-- The version, and a newer one if there is (asked 2026-12-17/19). -->
+        <div class="tab-section">
+          <UpdateLine {channel} label={versionLabel} />
+        </div>
+
         <div class="tab-section">
           <h4>⚙️ Advanced</h4>
           <button

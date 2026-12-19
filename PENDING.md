@@ -14,14 +14,6 @@ phone is several times worse for anything about layout or serialising.
 Asked in one message; Sora's words kept close so the intent survives. Cross
 each off in the commit that lands it.
 
-1. **Update from inside the app.** "A space where you can click to update for
-   the device's version of the app": the APK on Android, on a computer the
-   package that was used for the install (.deb / setup .exe), on the site a
-   refresh when there is a new version. "Have it work automatically and have
-   the right link every update, so that it's a work I only do once."
-   Decided 2026-12-19: **no notice** -- "I want people to know that they
-   can just not update." Only in Settings: where the version is shown, that
-   there is a newer one and its number, with the button to get it.
 3. **Backgrounds: three, not two.** A folder can apparently hold three
    backgrounds (computer, tablet, phone) where Sora expected two. Find out what
    decides which one shows, then decide.
@@ -1003,6 +995,7 @@ list below with what was observed.
 
 | Shipped | What to look for |
 | --- | --- |
+| next full release | **Update in Settings** (2026-12-19): the first line of Settings says "Austavia 0.8.70x" and "Up to date". Once the release after the one that brings this is live (GitHub release first, then the site), an older install says "0.8.70y is out" with Download (the APK on the phone, the .deb on Linux, the setup .exe on Windows, in the system browser) or Load (the site). Staging never offers one. The site's new headers (firebase.json: version.json and index.html not cached) go out with that deploy. |
 | next | **Calendar** (2026-12-17): Ctrl+wheel or a pinch makes an hour up to 360px tall (was 200), kept on the device, and it still opens around now. A block's top and bottom edges are 10px to take hold of (were 6px). Press under a block that ends within 15 minutes above: the new block starts where it ends; further down, it starts a little above the finger (10 minutes up, to the quarter hour). |
 | next | **Room past the last block on the Canvas** (2026-12-17): Shift + wheel (or the right button) takes the right-most block to the middle of the screen and past; the wheel takes the lowest one to the middle. Every wheel scroll on the Canvas glides now, both ways, on every device: check it does not feel slow on a touchpad, and that a block that is not focused still never scrolls itself. |
 | next | **Enter in tasks** (2026-12-17), in Task mode, a task block on the Canvas and Simple Note: on a computer, Enter keeps a task being rewritten and adds a new one, Shift+Enter is a new line, Escape puts a rewrite back. On the phone, Enter is a new line; Done under a task being rewritten keeps it, the + / Add button adds a new one. The new task field grows a line per line written. |

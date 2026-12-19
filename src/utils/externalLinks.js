@@ -59,3 +59,18 @@ export async function openPaymentLink(event, url, { isTauri = currentlyTauri(), 
   await invoke('open_in_browser', { url });
   return true;
 }
+
+/**
+ * Click handler for the update offered in Settings (utils/appUpdate.js): on
+ * the desktop app the release file opens in the system browser, which
+ * downloads it; elsewhere the link already does that. Only Austavia's own
+ * release files are let through, here and again in src-tauri.
+ */
+export async function openUpdateLink(event, url, { isTauri = currentlyTauri(), invoke = invokeTauri } = {}) {
+  if (!opensInSystemBrowser({ isTauri })) return false;
+  event?.preventDefault?.();
+  const { isUpdateDownloadUrl } = await import('./appUpdate.js');
+  if (!isUpdateDownloadUrl(url)) return false;
+  await invoke('open_in_browser', { url });
+  return true;
+}

@@ -227,6 +227,14 @@ firebase deploy --only hosting:app
 austavia.com (`site/`, `firebase deploy --only hosting:site`). A bare
 `--only hosting` deploys both, and on staging, which has no website, fails.
 
+**Deploying the site is also what tells every app there is a new version**
+(since 2026-12-19): each build puts `version.json` beside the app, and
+Settings in the apps reads it from austavia.app and offers the newer version
+with a Download button pointing at the GitHub release's fixed-name files
+(utils/appUpdate.js). So the GitHub release, with those files (step 6), must
+be up **before** the site goes live -- otherwise the button hands out the
+previous version's file. Do step 6 first, then this one.
+
 Then **open it and confirm it is the build you just made** — the diagnostics
 button reports the version, which is the quickest way to be sure the upload was
 not a no-op.

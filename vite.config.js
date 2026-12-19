@@ -12,9 +12,19 @@ const appVersion = JSON.parse(
   readFileSync(new URL('./src-tauri/tauri.conf.json', import.meta.url), 'utf8')
 ).version
 
+// version.json, beside the app in every build: the live site then always says
+// which version it is, and the apps read it to show a newer one in Settings
+// (src/utils/appUpdate.js, asked 2026-12-17: "a work I only do once").
+const versionFile = {
+  name: 'austavia-version-file',
+  generateBundle() {
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version: appVersion }) + '\n' })
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [svelte()],
+  plugins: [svelte(), versionFile],
   // Not watched: the emulator's scratch folder fills with thousands of cache
   // files during npm run test:sync, and watching them ran the machine out of
   // file watchers and stopped the dev server (2026-11-17). Nor the native

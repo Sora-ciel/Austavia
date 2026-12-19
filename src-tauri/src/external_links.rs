@@ -1,4 +1,6 @@
-//! Opens Polar's checkout and customer portal in the system browser.
+//! Opens Polar's checkout and customer portal in the system browser, and
+//! Austavia's own release files on GitHub -- the update offered in Settings
+//! (asked 2026-12-17; src/utils/appUpdate.js).
 //!
 //! The page's `<a target="_blank">` does nothing on Linux (WebKitGTK opens no
 //! window for it) and opens a bare popup with no address bar on Windows, which
@@ -18,7 +20,9 @@ fn is_allowed(url: &Url) -> bool {
   match url.host_str() {
     Some(host) => {
       let host = host.to_ascii_lowercase();
-      host == "polar.sh" || host.ends_with(".polar.sh")
+      host == "polar.sh"
+        || host.ends_with(".polar.sh")
+        || (host == "github.com" && url.path().starts_with("/Sora-ciel/Austavia/releases/"))
     }
     None => false,
   }
@@ -28,7 +32,7 @@ fn is_allowed(url: &Url) -> bool {
 pub fn open_in_browser(url: String) -> Result<(), String> {
   let parsed: Url = url.parse().map_err(|e| format!("not an address: {e}"))?;
   if !is_allowed(&parsed) {
-    return Err("only Polar's checkout and portal can be opened".into());
+    return Err("only Polar's checkout and portal, and Austavia's releases, can be opened".into());
   }
   let url = parsed.as_str();
 
@@ -61,6 +65,19 @@ mod tests {
     assert!(allowed("https://buy.polar.sh/polar_cl_abc?reference_id=uid"));
     assert!(allowed("https://polar.sh/austavia/portal"));
     assert!(allowed("https://sandbox.polar.sh/austavia/portal"));
+  }
+
+  #[test]
+  fn austavia_release_files_are_allowed() {
+    assert!(allowed("https://github.com/Sora-ciel/Austavia/releases/latest/download/Austavia_amd64.deb"));
+    assert!(allowed("https://github.com/Sora-ciel/Austavia/releases/latest/download/Austavia_x64-setup.exe"));
+  }
+
+  #[test]
+  fn other_github_pages_are_not() {
+    assert!(!allowed("https://github.com/Sora-ciel/Austavia/issues"));
+    assert!(!allowed("https://github.com/someone/else/releases/latest/download/x.deb"));
+    assert!(!allowed("https://github.com.evil.example/Sora-ciel/Austavia/releases/"));
   }
 
   #[test]
