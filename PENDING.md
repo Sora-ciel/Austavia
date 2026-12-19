@@ -30,6 +30,18 @@ each off in the commit that lands it.
 10. **Picture sync, probable bug:** on a synced account, a folder whose
     background picture has not been given its address yet does not show the
     background on the other device.
+    **Cause, 2026-12-19.** Sora: "it happened once and the background came
+    when I connected ... some images are shown as not found if it was without
+    wifi ... at least in the Android version". A picture that came from
+    another device is only a link into the cloud (https, firebasestorage);
+    nothing keeps its bytes on this device (pictureStore keeps only pictures
+    made or pasted here). So offline it shows only if the webview's own
+    cache still has it from an earlier online look -- some do, some do not,
+    and a folder never opened online has none. Fix proposed to Sora: keep a
+    copy on the device of every picture and background in the synced
+    folders, fetched in the background when online, shown from the device
+    first; with a periodic pass that fetches whatever is missing (CLAUDE.md,
+    recompute).
 ## Bloat, measured 2026-11-21
 
 Asked: "check if our app is bloated ... if we reuse things but have them in
