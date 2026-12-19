@@ -201,3 +201,50 @@ describe('one block changed on both, in different fields, is merged field by fie
     assert.deepEqual(mergeFolder({ base: old, local: phone, remote: pc }).conflicts, ['block b']);
   });
 });
+
+// Found 2026-12-19: a picture block in Sora's "A Home" lost its picture. The
+// picture was in the cloud the whole time; the folder's link to it was gone.
+// A device that reads a picture block without its picture (its stored file
+// not found) has no `src`, and the merge took "no src here, the cloud's
+// unchanged" as "removed here" -- and deleted it. Missing is not removed: a
+// picture, a note's writing, a song, are only taken out by a change that
+// says so, never by their absence on one side.
+describe('a picture or writing missing on this device is not taken for removed', () => {
+  const picture = (id, extra = {}) => ({ id, type: 'image', src: 'https://firebasestorage.googleapis.com/v0/b/x/o/p.png?alt=media', position: { x: 0, y: 0 }, ...extra });
+  const start = { ...START, blocks: [picture('i'), note('n', '<p>hello</p>')] };
+
+  it('a picture block read here without its picture keeps the picture the cloud has', () => {
+    const { src, ...withoutPicture } = picture('i', { position: { x: 50, y: 0 } });
+    const here = { ...start, blocks: [withoutPicture, note('n', '<p>hello</p>')] };
+    const cloud = { ...start, blocks: [picture('i', { bgColor: '#333' }), note('n', '<p>hello</p>')] };
+    const out = mergeFolder({ base: baseOf(start), local: here, remote: cloud });
+    const block = out.payload.blocks.find(b => b.id === 'i');
+    assert.equal(block.src, picture('i').src, 'the picture is still there');
+    assert.deepEqual(block.position, { x: 50, y: 0 }, 'and the move made here is kept');
+  });
+
+  it('a note read here without its writing keeps the writing the cloud has', () => {
+    const here = { ...start, blocks: [picture('i', { position: { x: 5, y: 5 } }), { id: 'n', type: 'text', bgColor: '#111' }] };
+    const cloud = { ...start, blocks: [picture('i'), note('n', '<p>hello</p>')] };
+    const out = mergeFolder({ base: baseOf(start), local: here, remote: cloud });
+    assert.equal(out.payload.blocks.find(b => b.id === 'n').content, '<p>hello</p>');
+  });
+
+  it('a block changed only here, read here without its picture, keeps the picture the cloud has', () => {
+    const { src, ...withoutPicture } = picture('i', { bgColor: '#444' });
+    const here = { ...start, blocks: [withoutPicture, note('n', '<p>hello</p>')] };
+    const out = mergeFolder({ base: baseOf(start), local: here, remote: start });
+    const block = out.payload.blocks.find(b => b.id === 'i');
+    assert.equal(block.src, picture('i').src);
+    assert.equal(block.bgColor, '#444', 'the change made here is kept');
+  });
+
+  it('a field that is not a picture or writing can still be taken off here', () => {
+    const before = { ...start, blocks: [picture('i', { crop: { x: 0, y: 0, w: 0.5, h: 0.5 } }), note('n', '<p>hello</p>')] };
+    const { crop, ...uncropped } = picture('i', { crop: { x: 0, y: 0, w: 0.5, h: 0.5 }, position: { x: 9, y: 9 } });
+    const here = { ...before, blocks: [uncropped, note('n', '<p>hello</p>')] };
+    const cloud = { ...before, blocks: [picture('i', { crop: { x: 0, y: 0, w: 0.5, h: 0.5 }, bgColor: '#222' }), note('n', '<p>hello</p>')] };
+    const out = mergeFolder({ base: baseOf(before), local: here, remote: cloud });
+    assert.equal(out.payload.blocks.find(b => b.id === 'i').crop, undefined);
+  });
+});

@@ -110,6 +110,29 @@ function fieldPrints(block) {
  * they were (`baseFields`). Returns the merged block, whether it holds
  * anything of this device's, and the fields changed on both differently.
  */
+/**
+ * A block's pictures and writing -- the fields a device keeps in files of
+ * their own (storage.js FILE_FIELDS), and a website picture's copy. Their
+ * absence on this side is not taken for removed: a device that read a block
+ * without one (its stored file not found) has none, and the merge deleted the
+ * one the cloud still had. Found 2026-12-19 -- a picture block in Sora's
+ * "A Home" lost its picture this way while the picture itself stayed in the
+ * cloud. As with whole blocks (decide), what exists wins over an absence.
+ */
+const KEPT_WHEN_MISSING = new Set(['src', 'content', 'trackUrl', 'title', 'tasks', 'copy']);
+
+/** `block` with each KEPT_WHEN_MISSING field it lacks taken from `other`. */
+function withKeptFields(block, other) {
+  let out = block;
+  for (const key of KEPT_WHEN_MISSING) {
+    if (isEmpty(block[key]) && !isEmpty(other?.[key])) {
+      if (out === block) out = { ...block };
+      out[key] = other[key];
+    }
+  }
+  return out;
+}
+
 function mergeBlockFields(baseFields, local, remote) {
   const localFields = fieldPrints(local);
   const remoteFields = fieldPrints(remote);
@@ -121,7 +144,10 @@ function mergeBlockFields(baseFields, local, remote) {
     const r = remoteFields[key];
     if (l === r) continue;
     if (r === baseFields[key]) {
-      // Changed here only: this device's field.
+      // Changed here only: this device's field -- unless it is a picture or
+      // writing this device simply does not have (KEPT_WHEN_MISSING), which
+      // stays as the other side has it.
+      if (l === undefined && KEPT_WHEN_MISSING.has(key) && r !== undefined) continue;
       if (l === undefined) delete merged[key];
       else merged[key] = local[key];
       fromLocal = true;
@@ -216,7 +242,10 @@ export function mergeFolder({ base, local, remote }) {
       }
     }
     if (verdict.conflict) conflicts.push(`block ${id}`);
-    const block = verdict.take === 'local' ? localBlocks.get(id) : remoteBlocks.get(id);
+    let block = verdict.take === 'local' ? localBlocks.get(id) : remoteBlocks.get(id);
+    // This device's block taken whole: a picture or writing it does not have
+    // is the other side's still (KEPT_WHEN_MISSING), not removed.
+    if (verdict.take === 'local' && block && remoteBlocks.has(id)) block = withKeptFields(block, remoteBlocks.get(id));
     if (verdict.take === 'local') fromLocal = true;
     if (block !== undefined) blocks.push(block);
   };
