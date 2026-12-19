@@ -50,6 +50,22 @@ each off in the commit that lands it.
    restart all 12 on screen showed from the copies ("this time it worked").
    What was left -- a picture looked for before its copy existed kept its
    link until a restart -- fixed in 0c8e5fc.
+## Sora, 2026-12-19, later
+
+1. **The arrow: keys skip it** (decided). A closed `>> ` arrow opens or
+   closes only when pressed; while closed, the keys treat it as one line --
+   up/down jump over its hidden lines, Backspace on the line below goes to
+   the end of its title, Delete at the end of a closed title does nothing.
+   Replaces the folds rule (foldsPlugin, lineExtensions.js).
+2. **Save image does nothing** -- from the right-click menu and the picture
+   pop-up, on the phone and the apps (the site not known). "I think we should
+   use the same thing the screenshot button uses."
+3. **Pasting a picture into Single Note no longer works** on the Android and
+   Linux apps ("I can't add a Pinterest image by pasting ... like I used to").
+   A regression -- and it blocks trying the web pictures copy.
+4. Scrollbar stutter and the phone's calendar sheet: to do now (Sora's notes
+   on b1 above).
+
 ## Bloat, measured 2026-11-21
 
 Asked: "check if our app is bloated ... if we reuse things but have them in
