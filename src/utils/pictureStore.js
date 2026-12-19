@@ -220,8 +220,8 @@ export async function cleanUpPictures({ alsoInUse = [], now = Date.now() } = {})
  * the device." Absolute, not incremental (CLAUDE.md): each pass works out
  * from every folder on the device what is missing, so it is right whenever
  * it runs, and a fetch cut off by the connection is simply done next time.
- * App.svelte runs it at start, when the connection comes back, after a sync
- * and on a timer. Returns { fetched, failed }.
+ * App.svelte runs it once when the app opens, then after a sync check
+ * whenever something is owed. Returns { fetched, failed }.
  */
 let keeping = null;
 export function keepCloudPictures({ get = globalThis.fetch } = {}) {

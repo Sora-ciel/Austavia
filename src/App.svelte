@@ -6084,6 +6084,8 @@
    * keep both whole as before.
    */
   async function mergeWithCloud(fileName, localPayload, remotePayload, remoteAt) {
+    // What comes in from the cloud brings its pictures' links: owed here.
+    cloudPicturesOwed = true;
     const merged = mergeFolder({ base: cloudBases[fileName], local: localPayload, remote: remotePayload });
     if (!merged) return false;
 
@@ -6136,6 +6138,7 @@
     if (!remotePayload) throw new Error('the cloud copy could not be read');
     await keepReplacedCopy(fileName, localPayload, remotePayload, `changed on another device meanwhile; this device's version is now "${copyName}"`);
     await saveBlocks(fileName, remotePayload);
+    cloudPicturesOwed = true;
     rememberCloudSyncForFile(fileName, Number(remotePayload?.lastSyncedAt || Date.now()));
     noteCloudSeen(fileName, remoteEntry?.modifiedAt || remotePayload?.modifiedAt || remotePayload?.updatedAt);
     noteCloudBase(fileName, remotePayload);
@@ -6330,6 +6333,9 @@ ${failures.length} could not be uploaded: ${failures.map(f => f.fileName).join('
         pullInFlight = false;
         releaseLock('pull');
       }
+      // After the check: the pictures of what came in, and any not fetched
+      // last time (keepCloudPicturesHere).
+      if (cloudPicturesOwed) keepCloudPicturesHere();
     }
   }
 
@@ -6440,8 +6446,8 @@ ${failures.length} could not be uploaded: ${failures.map(f => f.fileName).join('
           remotePayload
         );
         await saveBlocks(fileName, remotePayload);
-        // Its pictures, kept here too while the connection is up.
-        keepCloudPicturesHere();
+        // Its pictures are owed to this device: kept at the end of this check.
+        cloudPicturesOwed = true;
         rememberCloudSyncForFile(fileName, Number(remoteMeta?.lastSyncedAt || Date.now()));
         noteCloudSeen(fileName, remoteModifiedAt);
         noteCloudBase(fileName, remotePayload);
@@ -7916,27 +7922,35 @@ ${failures.length} could not be uploaded: ${failures.map(f => f.fileName).join('
 
   // Every picture the folders show, kept on this device as well as in the
   // cloud (reported 2026-12-19: "it was always supposed to always have the
-  // images on the device"; pictureStore.js keepCloudPictures). Only online,
-  // and quietly: a picture that cannot be fetched now is fetched next time.
+  // images on the device"; pictureStore.js keepCloudPictures).
+  //
+  // When, as Sora put it the same day: "the first time you open the app, then
+  // when it syncs ... as long as every time you sync it checks and does it for
+  // new things you should never have lost images again". So once when the app
+  // opens, then after a sync check whenever something is owed: a folder came
+  // from the cloud, or a picture could not be fetched last time. Each pass
+  // looks at every folder, not only the new one, so a fetch cut off once is
+  // done at the next sync check -- the recompute CLAUDE.md asks for, without
+  // a timer of its own.
+  let cloudPicturesOwed = true;
   async function keepCloudPicturesHere() {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    cloudPicturesOwed = false;
     try {
       const result = await keepCloudPictures();
+      if (result.failed) cloudPicturesOwed = true;
       if (result.fetched || result.failed) {
         logSync('download', '', 'pictures from the cloud kept on this device', result);
       }
     } catch (error) {
+      cloudPicturesOwed = true;
       console.warn('Could not keep the cloud pictures on this device:', error);
     }
   }
 
   onMount(async () => {
-    // A while after the start, every five minutes, and when the connection
-    // comes back (below) -- the event path and the pass that recomputes
-    // (CLAUDE.md).
+    // Once when the app opens; after that, after sync checks (runPull).
     setTimeout(keepCloudPicturesHere, 20 * 1000);
-    setInterval(keepCloudPicturesHere, 5 * 60 * 1000);
-    window.addEventListener('online', keepCloudPicturesHere);
     setTimeout(cleanUpUnusedPictures, 90 * 1000);
     // Renames whose pictures were still being copied when the app closed.
     setTimeout(() => { for (const item of readRenameCopiesStored()) copyPicturesAfterRename(item.from, item.to); }, 30 * 1000);
