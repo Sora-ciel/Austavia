@@ -27,6 +27,15 @@ each off in the commit that lands it.
    when it opened (1024px or less: the tall one), unlike every other mode;
    a tablet held sideways showed the tall picture, or none, on the Canvas
    only. The likeliest cause of the tablet's own background.
+## Sora's list, 2026-12-19, evening
+
+1. **Some songs break going on to the next one when they play to the end** --
+   "NF - FEAR" (Sora's file, ~/Music/NF - FEAR(MP3_160K).mp3, theirs: used
+   locally only).
+2. **Shuffle plays each song once in the whole pool** before any repeats.
+3. **Task mode's menu: copy only the not-done list, or only the done list, as
+   markdown**, besides the existing "Copy as markdown" (everything).
+
 ## A picture block lost its picture -- first, before any release (2026-12-19)
 
 Sora, after staging b3-b5 on the phone: "an image I had in the image block
