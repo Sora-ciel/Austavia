@@ -17,7 +17,8 @@ of which one to show, never of data that was not kept.
 ## What it is
 
 - **Stored:** the picture keeps its web link as its `src`, and our copy beside
-  it as `data-austavia-copy` -- a device reference at first, a link into our
+  it -- `data-austavia-copy` on a picture in writing, `copy` on a picture
+  block -- a device reference at first, a link into our
   cloud once uploaded (the upload already swaps references inside writing).
 - **Shown:** Settings > "Pictures from the web: keep a copy" (on by default).
   On: the copy. Off: the link, falling back to the copy when the link does not
@@ -34,12 +35,13 @@ of which one to show, never of data that was not kept.
 
 - The toggle is **this device's** (how this device shows things), listed in
   test/deviceOnlyState.test.js. Both link and copy sync either way.
-- **Older versions** (0.8.703 and before) do not know `data-austavia-copy`
-  and drop it when they save the note: the link stays, the copy pointer goes,
-  and the next app that opens the folder copies it again (unless the site has
-  dropped it meanwhile). The release notes say to update every device.
-- Pictures in **text blocks** only for now -- the six found were all there.
-  A picture block made from a link gets the same later.
+- **Older versions** (0.8.703 and before) do not know the copy and drop it
+  when they save that note: the link stays, and the next updated app to open
+  the folder copies it again. Nothing breaks, so nothing is announced (Sora,
+  2026-12-19: "it wasn't really a bug ... now it works differently and
+  better").
+- **Picture blocks too** (Sora: "we would do it for even picture blocks"):
+  a picture block whose `src` is a web link keeps its copy in a `copy` field.
 
 ## Approaches considered
 
