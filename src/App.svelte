@@ -7924,11 +7924,12 @@ ${failures.length} could not be uploaded: ${failures.map(f => f.fileName).join('
   // cloud (reported 2026-12-19: "it was always supposed to always have the
   // images on the device"; pictureStore.js keepCloudPictures).
   //
-  // When, as Sora put it the same day: "the first time you open the app, then
-  // when it syncs ... as long as every time you sync it checks and does it for
-  // new things you should never have lost images again". So once when the app
-  // opens, then after a sync check whenever something is owed: a folder came
-  // from the cloud, or a picture could not be fetched last time. Each pass
+  // When, as Sora put it the same day: "as long as every time you sync it
+  // checks and does it for new things you should never have lost images
+  // again" -- and not separately when the app opens, "because when it opens
+  // it already syncs". So after a sync check whenever something is owed: the
+  // first check since the app opened (cloudPicturesOwed starts true), a
+  // folder that came from the cloud, or a picture not fetched last time. Each pass
   // looks at every folder, not only the new one, so a fetch cut off once is
   // done at the next sync check -- the recompute CLAUDE.md asks for, without
   // a timer of its own.
@@ -7949,8 +7950,6 @@ ${failures.length} could not be uploaded: ${failures.map(f => f.fileName).join('
   }
 
   onMount(async () => {
-    // Once when the app opens; after that, after sync checks (runPull).
-    setTimeout(keepCloudPicturesHere, 20 * 1000);
     setTimeout(cleanUpUnusedPictures, 90 * 1000);
     // Renames whose pictures were still being copied when the app closed.
     setTimeout(() => { for (const item of readRenameCopiesStored()) copyPicturesAfterRename(item.from, item.to); }, 30 * 1000);
