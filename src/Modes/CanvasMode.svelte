@@ -1,4 +1,5 @@
 <script>
+  import { savePicture } from '../utils/savePicture.js';
   import { scrollKeepingAnchor, zoomTargetAfterWheel, easedScale, wheelPixels } from '../utils/canvasZoom.js';
   import { scrollTargetAfterWheel, glidedScroll, wheelGlide } from '../utils/canvasScroll.js';
   import { onMenuEvent, onRightRelease } from '../utils/rightPress.js';
@@ -519,15 +520,10 @@
     } else if (actionId === 'delete') {
       deleteBlockHandler({ detail: { id: block.id } });
     } else if (actionId === 'saveMedia') {
-      const src = typeof block.src === 'string' ? pictureUrl(block.src) : (block.resolvedSrc || '');
-      if (src) {
-        const a = document.createElement('a');
-        a.href = src;
-        a.download = 'image';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-      }
+      // The screenshot's own way out (utils/savePicture.js, 2026-12-19): a
+      // download link did nothing in the apps.
+      const src = typeof block.src === 'string' ? block.src : (block.resolvedSrc || '');
+      savePicture({ src, copy: block.copy || '' }).catch(error => console.warn('Could not save the picture:', error));
     } else if (actionId === 'copyMedia') {
       const src = typeof block.src === 'string' ? pictureUrl(block.src) : (block.resolvedSrc || '');
       if (src) {

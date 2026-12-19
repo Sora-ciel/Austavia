@@ -1,4 +1,5 @@
 <script>
+  import { savePicture } from '../utils/savePicture.js';
   import { pictureUrl, pictureUrls } from '../utils/pictureStore.js';
   import { onMount, onDestroy, createEventDispatcher } from 'svelte';
   import BlockContextMenu from './BlockContextMenu.svelte';
@@ -260,16 +261,14 @@
   // saving it, which is why saving meant leaving the app and saving again from
   // wherever it opened. Fetching it first makes it a blob: URL, which is
   // same-origin, and the attribute is honoured.
+  // One way out for every Save image, the screenshot's own
+  // (utils/savePicture.js, reported 2026-12-19 "doesn't work at all"): the
+  // picture's bytes from where this device keeps them, into Downloads.
   async function saveMediaToDevice() {
     try {
-      const response = await fetch(src);
-      if (!response.ok) throw new Error(`fetch failed: ${response.status}`);
-      await saveBlob(await response.blob());
+      await savePicture({ src: images[index] ?? '', isVideo });
     } catch (error) {
-      console.warn('Could not save this attachment, opening it instead:', error);
-      // Better to land somewhere the picture can be saved by hand than to do
-      // nothing at all and look broken.
-      window.open(src, '_blank', 'noopener');
+      console.warn('Could not save this picture:', error);
     }
   }
 
@@ -314,7 +313,8 @@
       // browser's share below swallowed it.
       const inDesktopApp = typeof window !== 'undefined' && !!(window.__TAURI_INTERNALS__ || window.__TAURI__);
       if (inDesktopApp || isNativeAndroid()) {
-        await deliverFile(blob, name, { title: name });
+        // Into Downloads, as a screenshot and Save image are (2026-12-19).
+        await deliverFile(blob, name, { title: name, toDownloads: true });
         return;
       }
 

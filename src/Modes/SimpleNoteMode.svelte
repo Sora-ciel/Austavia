@@ -1,6 +1,7 @@
 <script>
   // A card scrolls inside only once focused; otherwise the notes scroll
   // (asked 2026-11-16, utils/modeWheel.js).
+  import { savePicture } from '../utils/savePicture.js';
   import { taskKey, linesToFit, touchScreen, releaseWriting } from '../utils/taskEnter.js';
   import TaskDoneButton from '../components/TaskDoneButton.svelte';
   import { modeWheel } from '../utils/modeWheel.js';
@@ -331,8 +332,9 @@
     } else if (actionId === 'changeImage') {
       openImagePicker(block.id);
     } else if (actionId === 'saveMedia') {
-      const src = pictureUrl(getImageSource(block));
-      if (src) downloadSrc(src, 'image');
+      // The screenshot's own way out (utils/savePicture.js, 2026-12-19).
+      const src = getImageSource(block);
+      if (src) savePicture({ src, copy: block.copy || '' }).catch(error => console.warn('Could not save the picture:', error));
     } else if (actionId === 'copyMedia') {
       const src = pictureUrl(getImageSource(block));
       if (src) await copyImageSrc(src);

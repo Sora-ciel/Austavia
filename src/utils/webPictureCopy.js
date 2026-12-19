@@ -25,7 +25,8 @@ function sniffed(bytes) {
   return 'image/jpeg';
 }
 
-async function fetched(url) {
+/** A picture from a website, fetched by the app (past the site's refusal to the page): a Blob, or null. */
+export async function fetchWebPictureBlob(url) {
   if (inTauri()) {
     const { invoke } = await import('@tauri-apps/api/core');
     const bytes = await invoke('fetch_web_picture', { url });
@@ -54,7 +55,7 @@ const asked = new Map(); // url -> promise of a reference, once per run
 /** Our copy of a picture from a website, kept on this device: its reference, or null. */
 export function copyWebPicture(url) {
   if (!asked.has(url)) {
-    asked.set(url, fetched(url)
+    asked.set(url, fetchWebPictureBlob(url)
       .then(blob => (blob && blob.size ? storePicture(blob) : null))
       .catch(() => null)
       .then(ref => { if (!ref) asked.delete(url); return ref; }));
