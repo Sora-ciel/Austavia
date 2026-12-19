@@ -1,4 +1,5 @@
 import { openDB } from 'idb';
+import { staleFileKeys } from './utils/saveFiles.js';
 import { nextStamp } from './utils/stamps.js';
 import { readAsDataUrl } from './utils/dataUrl.js';
 
@@ -344,12 +345,21 @@ export async function saveBlocks(name, blocks) {
     stampAt = nextStamp(previous?.modifiedAt || previous?.updatedAt, stampAt);
   }
   const prepared = await preparePersistedPayload(name, blocks, stampAt);
-  await clearSaveFiles(db, name);
 
+  // One step, all or nothing: the record, its files, and the removal of only
+  // the files it no longer points to. It used to delete every file first and
+  // write in a second step -- an app closed in between left the record
+  // pointing at files that were gone, and a picture block lost its picture
+  // (found 2026-12-19; utils/saveFiles.js).
   const tx = db.transaction([STORE_NAME, FILE_STORE_NAME], 'readwrite');
-  await tx.objectStore(STORE_NAME).put(prepared.payload, name);
+  const files = tx.objectStore(FILE_STORE_NAME);
+  const existing = await files.getAllKeys(IDBKeyRange.bound(`${name}/`, `${name}/\uffff`));
   for (const file of prepared.files) {
-    await tx.objectStore(FILE_STORE_NAME).put(file.blob, file.key);
+    await files.put(file.blob, file.key);
+  }
+  await tx.objectStore(STORE_NAME).put(prepared.payload, name);
+  for (const key of staleFileKeys(existing, prepared.files.map(file => file.key))) {
+    await files.delete(key);
   }
   await tx.done;
   tellFolderSaved(name, Array.isArray(blocks) ? { blocks } : blocks);
