@@ -1102,7 +1102,10 @@
     left: 0;
     right: 0;
     z-index: 1100;
-    padding: 6px 14px max(10px, env(safe-area-inset-bottom));
+    /* Room to press the sheet without sliding it, and to tell it from the
+       keyboard under it (Sora, 2026-12-19: "it doesn't have enough space,
+       it's too close ... and small above the keyboard"). */
+    padding: 4px 14px max(14px, env(safe-area-inset-bottom));
     background: var(--app-bg);
     color: var(--app-text);
     border-top: 1px solid var(--app-border);
@@ -1110,12 +1113,22 @@
     box-shadow: 0 -6px 18px color-mix(in srgb, var(--app-text) 12%, transparent);
     touch-action: none;
   }
+  /* A strip a finger wide to press or slide, the bar drawn in its middle. */
   :global(.cal-sheet-grip) {
-    width: 36px;
-    height: 4px;
-    margin: 0 auto 8px;
-    border-radius: 2px;
-    background: color-mix(in srgb, var(--app-text) 35%, transparent);
+    position: relative;
+    height: 28px;
+    margin: 0 -14px 4px;
+  }
+  :global(.cal-sheet-grip)::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 12px;
+    width: 40px;
+    height: 5px;
+    margin-left: -20px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--app-text) 40%, transparent);
   }
   :global(.cal-sheet .cal-title-input) {
     width: 100%;
@@ -1123,9 +1136,12 @@
     font-size: 1.05rem;
   }
   :global(.cal-sheet-hint) {
-    margin-top: 6px;
-    font-size: 0.8rem;
-    opacity: 0.65;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 4px;
+    font-size: 0.85rem;
+    opacity: 0.7;
   }
 
   .cal-editor {
