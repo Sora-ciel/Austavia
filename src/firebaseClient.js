@@ -1,6 +1,7 @@
 import { pictureRefsIn, PICTURE_REF_PREFIX } from './utils/pictureRefs.js';
 import { pictureDataUrl } from './utils/pictureStore.js';
 import { Capacitor } from '@capacitor/core';
+import { hasMissing, filledFromCloud } from './utils/missingFields.js';
 import { firebaseConfig, firebaseSyncNamespace, googleWebClientId } from '../firebase.ts';
 // The rules for what may be synced live apart from the code that does the
 // syncing, so they can be tested without a browser. See utils/syncRules.js.
@@ -717,6 +718,18 @@ export async function saveRemoteFile(fileId, payload, options = {}) {
   }
   const ctx = await getFirebaseContext();
   const user = requireUser(ctx.auth.currentUser);
+  // A field this device could not find (a stored file missing) is filled from
+  // the cloud's own copy rather than sent as removed, and the device's marks
+  // never go up (utils/missingFields.js, 2026-12-19 -- how a picture's link
+  // was lost). The filled folder is handed back so the device can repair.
+  let repaired = null;
+  if (hasMissing(payload)) {
+    const snapshot = await ctx.dbApi.get(ctx.dbApi.ref(ctx.db, getUserPath(user.uid, `files/${fileId}`))).catch(() => null);
+    const cloud = snapshot?.exists?.() ? snapshot.val() : null;
+    const result = filledFromCloud(payload, cloud);
+    payload = result.payload;
+    if (result.filled) repaired = payload;
+  }
   // The caller skips the attachment pass when it believes nothing has changed.
   // That belief is only ever about *pictures*, and it was wrong often enough to
   // matter: the copy on this device keeps its base64 after an upload, so a note
@@ -754,7 +767,7 @@ export async function saveRemoteFile(fileId, payload, options = {}) {
   );
   await touchIndexStamp(ctx, user.uid);
 
-  return { fileId, updatedAt };
+  return { fileId, updatedAt, repaired };
 }
 
 // Storage has no notion of deleting a folder, so a prefix has to be walked and

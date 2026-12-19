@@ -3391,6 +3391,13 @@
     }
 
     const result = await saveRemoteFile(fileName, payload, options);
+    // A picture or writing this device was missing came back from the cloud's
+    // copy: kept here too, so the device is whole again (utils/missingFields.js).
+    if (result?.repaired) {
+      payload = result.repaired;
+      await saveBlocks(fileName, payload);
+      logSync('upload', fileName, 'a picture or writing missing on this device was taken from the cloud, not removed there');
+    }
     const syncedAt = Date.now();
     rememberCloudSyncForFile(fileName, syncedAt);
     noteCloudBase(fileName, payload);

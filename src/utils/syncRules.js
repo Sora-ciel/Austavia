@@ -165,7 +165,10 @@ export const VOLATILE_BLOCK_KEYS = [
   'editing',
   'scrollTop',
   'resolvedSrc',
-  'attachmentRequiresAuth'
+  'attachmentRequiresAuth',
+  // A stored file this device could not find (utils/missingFields.js):
+  // its bookkeeping, not a change anybody made (2026-12-19).
+  '__missingFields'
 ];
 
 /** A block reduced to what a save compares: theme paint undone, volatile keys and empty values gone. */

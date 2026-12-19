@@ -1,5 +1,6 @@
 import { openDB } from 'idb';
 import { staleFileKeys } from './utils/saveFiles.js';
+import { MISSING_KEY, markMissing } from './utils/missingFields.js';
 import { nextStamp } from './utils/stamps.js';
 import { readAsDataUrl } from './utils/dataUrl.js';
 
@@ -247,6 +248,13 @@ async function preparePersistedPayload(saveName, payload, now = Date.now()) {
   const persistedBlocks = blocks.map(block => {
     const next = { ...block };
     const fileRefs = {};
+    // A field marked missing on this device that has a value again (filled
+    // from the cloud) is no longer missing.
+    if (Array.isArray(next[MISSING_KEY])) {
+      const still = next[MISSING_KEY].filter(field => next[field] === undefined);
+      if (still.length) next[MISSING_KEY] = still;
+      else delete next[MISSING_KEY];
+    }
 
     for (const field of FILE_FIELDS) {
       const value = next[field];
@@ -289,10 +297,13 @@ async function hydratePayload(db, payload) {
     const refs = block.__fileRefs || {};
     delete block.__fileRefs;
 
+    const missing = [];
     for (const [field, ref] of Object.entries(refs)) {
       if (!ref?.key) continue;
       const blob = await db.get(FILE_STORE_NAME, ref.key);
-      if (!blob) continue;
+      // Not found: marked, not silently dropped -- a save or upload must not
+      // take it for "no picture" (utils/missingFields.js, 2026-12-19).
+      if (!blob) { missing.push(field); continue; }
 
       if (ref.encoding === 'binary') {
         block[field] = await readAsDataUrl(blob);
@@ -308,7 +319,7 @@ async function hydratePayload(db, payload) {
       }
     }
 
-    hydratedBlocks.push(block);
+    hydratedBlocks.push(missing.length ? markMissing(block, missing) : block);
   }
 
   return {
