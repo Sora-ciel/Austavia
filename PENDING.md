@@ -30,14 +30,6 @@ each off in the commit that lands it.
 10. **Picture sync, probable bug:** on a synced account, a folder whose
     background picture has not been given its address yet does not show the
     background on the other device.
-12. **Newcomer pages instead of a newcomer folder:** a pop-up page as wide as
-    the mode, with Skip and Next in its bottom-right corner, in categories
-    (modes, layout settings, themes ...). It does not stop you changing mode or
-    opening settings: in a mode it shows the default folder, in settings the
-    page stays. Opened again from where the newcomer folder is in Settings, and
-    that is said early in the introduction. It uses the guide's writing and
-    screenshots already made.
-
 ## Bloat, measured 2026-11-21
 
 Asked: "check if our app is bloated ... if we reuse things but have them in
@@ -997,6 +989,7 @@ list below with what was observed.
 
 | Shipped | What to look for |
 | --- | --- |
+| next | **Newcomer pages** (2026-12-19, design in docs/superpowers/specs/2026-12-19-newcomer-pages-design.md): on a fresh device (no folders) the starting folder opens with the pages over it -- check they stay open on the phone and the PC (they close if the mode changes during the start). Next / Skip / Done bottom right; changing mode closes them, Settings opens over them; Settings > Newcomer pages reopens from page 1. The starting folder now has a short note instead of the long guide. **Asked Sora:** "no calendar" -- remove the calendar from the starting folder? (kept until answered). |
 | next | **Cropping a background** (2026-12-17): Bg panel > Crop opens the same crop editor as pictures; Crop keeps that part, filling the screen (or whole, with Contain); Reset then Crop is the whole picture again. The wide and the tall picture keep a crop each, and it syncs: crop on the PC, open the folder on another device held the same way. A new picture starts uncropped. Single Note's search page still shows folders' backgrounds uncropped. |
 | next full release | **Update in Settings** (2026-12-19): the first line of Settings says "Austavia 0.8.70x" and "Up to date". Once the release after the one that brings this is live (GitHub release first, then the site), an older install says "0.8.70y is out" with Download (the APK on the phone, the .deb on Linux, the setup .exe on Windows, in the system browser) or Load (the site). Staging never offers one. The site's new headers (firebase.json: version.json and index.html not cached) go out with that deploy. |
 | next | **Calendar** (2026-12-17): Ctrl+wheel or a pinch makes an hour up to 360px tall (was 200), kept on the device, and it still opens around now. A block's top and bottom edges are 10px to take hold of (were 6px). Press under a block that ends within 15 minutes above: the new block starts where it ends; further down, it starts a little above the finger (10 minutes up, to the quarter hour). |

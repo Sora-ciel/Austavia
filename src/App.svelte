@@ -14,6 +14,8 @@
   import { canUndoText, canRedoText, keepTextHistoriesFor, textHistoryContents } from './utils/textHistory.js';
   import { settleTask, goalNow, startTimer as startGoalTimer, pauseTimer as pauseGoalTimer, addProgress, dayKey } from './utils/taskGoals.js';
   import { newcomerFolder, NEWCOMER_FOLDER_NAME } from './utils/newcomerFolder.js';
+  import { pagesAfter } from './utils/newcomerPages.js';
+  import NewcomerPages from './components/NewcomerPages.svelte';
   import { plannerFolder, PLANNER_FOLDER_NAME } from './utils/plannerFolder.js';
   import { placeWaitingBlocks, isUnplaced, UNPLACED } from './utils/canvasPlacement.js';
   import { idsInPages, isOnCanvas, canvasChoice } from './utils/canvasShown.js';
@@ -5490,6 +5492,25 @@
     savedList = await listSavedBlocks();
     autoSyncDirty = true;
   }
+  // The newcomer pages (utils/newcomerPages.js): open on a first start and
+  // from Settings; changing mode closes them, showing the folder (asked
+  // 2026-12-19: "if you change mode it would basically remove the pop up and
+  // show you to your folders"). Settings opening leaves them.
+  // The mode they were opened over is remembered when they open, and only
+  // `mode` is watched, so a change of mode is the one thing that closes them.
+  let newcomerPages = { open: false, index: 0 };
+  let newcomerPagesMode = null;
+  function openNewcomerPages() {
+    newcomerPagesMode = mode;
+    newcomerPages = pagesAfter(newcomerPages, 'open');
+  }
+  function closeNewcomerPagesOnModeChange(current) {
+    if (newcomerPages.open && newcomerPagesMode !== null && current !== newcomerPagesMode) {
+      newcomerPages = pagesAfter(newcomerPages, 'mode');
+    }
+  }
+  $: closeNewcomerPagesOnModeChange(mode);
+
   async function openStarterFolder(kind) {
     await makeStarterFolder(kind);
     if (STARTER_FOLDERS[kind]) await load(STARTER_FOLDERS[kind].name);
@@ -8052,6 +8073,8 @@ ${failures.length} could not be uploaded: ${failures.map(f => f.fileName).join('
       try {
         await makeStarterFolder('newcomer');
         currentSaveName = NEWCOMER_FOLDER_NAME;
+        // And the newcomer pages over it, this once (asked 2026-12-17).
+        openNewcomerPages();
       } catch (error) {
         console.warn('Could not make the newcomer folder:', error);
       }
@@ -9448,6 +9471,7 @@ ${failures.length} could not be uploaded: ${failures.map(f => f.fileName).join('
         {openBin}
         {createNewFile}
         {openStarterFolder}
+        {openNewcomerPages}
         {controlColors}
         themes={availableThemes}
         {selectedThemeId}
@@ -9559,6 +9583,13 @@ ${failures.length} could not be uploaded: ${failures.map(f => f.fileName).join('
           </div>
         {/each}
       </div>
+    {/if}
+    {#if newcomerPages.open}
+      <NewcomerPages
+        index={newcomerPages.index}
+        on:next={() => (newcomerPages = pagesAfter(newcomerPages, 'next'))}
+        on:skip={() => (newcomerPages = pagesAfter(newcomerPages, 'skip'))}
+      />
     {/if}
     {#if showControlsLayout}
       <ControlsLayoutPage

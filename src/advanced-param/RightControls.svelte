@@ -25,6 +25,8 @@
   export let createNewFile;
   /** A starter folder, made if needed and opened: 'newcomer' or 'planner' -- see App's STARTER_FOLDERS. */
   export let openStarterFolder = async () => {};
+  // The newcomer pages, where the newcomer folder's button was (asked 2026-12-17).
+  export let openNewcomerPages = () => {};
   export let controlColors = {};
   export let themes = [];
   export let selectedThemeId = 'default-dark';
@@ -772,8 +774,8 @@
                2026-11-22: "less space ... between newcomer folder and study
                planner"). -->
           <div class="starter-buttons">
-            <button class="create-theme-btn" type="button" title="A folder that shows how every mode works" on:click={() => { openStarterFolder('newcomer'); if (!pc) isOpen = false; }}>
-              📖 Newcomer folder
+            <button class="create-theme-btn" type="button" title="The guide to Austavia, page by page" on:click={() => { openNewcomerPages(); if (!pc) isOpen = false; }}>
+              📖 Newcomer pages
             </button>
             <button class="create-theme-btn" type="button" title="A planner for study or work, ready to use" on:click={() => { openStarterFolder('planner'); if (!pc) isOpen = false; }}>
               🗂 Study &amp; work planner

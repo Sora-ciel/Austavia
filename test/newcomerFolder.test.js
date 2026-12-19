@@ -22,13 +22,6 @@ test('the newcomer folder gives every mode something to show', () => {
   assert.ok(folder.modeSettings.habit.habits.length > 0, 'habits for the Habit Tracker');
 });
 
-test('and has a note about every mode there is, so a new mode is not forgotten', () => {
-  const written = NEWCOMER_NOTES.map(note => note.content).join(' ');
-  for (const mode of Object.values(MODE_DEFINITIONS)) {
-    assert.ok(written.includes(mode.label), `a note mentions ${mode.label}`);
-  }
-});
-
 test('everything in it is what the app itself would store -- nothing is dropped when it is read', () => {
   const settings = normalizeModeSettings(folder.modeSettings);
   assert.equal(settings.habit.habits.length, folder.modeSettings.habit.habits.length);
@@ -45,14 +38,9 @@ test('everything in it is what the app itself would store -- nothing is dropped 
   }
 });
 
-// Asked 2026-11-22: "one block that explains everything ... with screens
-// inside showing how everything works."
-test('the guide is one block, and every screen it shows is bundled with the app', async () => {
-  const { GUIDE_HTML } = await import('../src/utils/newcomerFolder.js');
-  const { existsSync } = await import('node:fs');
-  assert.equal(folder.blocks.filter(block => block.content === GUIDE_HTML).length, 1);
-  const screens = [...GUIDE_HTML.matchAll(/src="\/guide\/([^"]+)"/g)].map(m => m[1]);
-  assert.ok(screens.length >= 10, 'a screen for each mode and panel');
-  for (const name of screens) assert.ok(existsSync(new URL(`../public/guide/${name}`, import.meta.url)), `public/guide/${name}`);
-  assert.match(GUIDE_HTML, /custom theme/i, 'it shows how to make a theme of your own');
+// The guide was one block here (asked 2026-11-22); since 2026-12-17 it is
+// the newcomer pages (test/newcomerPages.test.js), and the folder says so.
+test('the folder says where the guide is now', () => {
+  const written = NEWCOMER_NOTES.map(note => note.content).join(' ');
+  assert.match(written, /Newcomer pages/);
 });
