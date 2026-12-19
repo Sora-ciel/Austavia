@@ -15,6 +15,8 @@ import {
   describeDifference,
   formatSyncLog,
   carryOver,
+  CARRY_OVER_MAX,
+  MAX_ENTRIES,
   CARRY_OVER_MS
 } from '../src/utils/syncLog.js';
 
@@ -96,11 +98,12 @@ test('the log keeps what matters and lets go of the rest', async t => {
 
   await t.test('it does not grow without limit', () => {
     clearSyncLog();
-    for (let i = 0; i < 400; i += 1) logSync('save', 'notes', `entry ${i}`);
+    const over = MAX_ENTRIES + 100;
+    for (let i = 0; i < over; i += 1) logSync('save', 'notes', `entry ${i}`);
     const log = getSyncLog();
-    assert.ok(log.length <= 300, `kept ${log.length}`);
+    assert.ok(log.length <= MAX_ENTRIES, `kept ${log.length}`);
     // the newest must survive: a loop is happening now, not an hour ago
-    assert.equal(log.at(-1).message, 'entry 399');
+    assert.equal(log.at(-1).message, `entry ${over - 1}`);
   });
 
   await t.test('a listener hears about new lines', () => {
@@ -168,7 +171,7 @@ test('the log carries over a restart', async t => {
   await t.test('caps how much is carried, so a loop cannot fill storage', () => {
     const flood = Array.from({ length: 500 }, (_, i) => ({ at: at(1000), kind: 'save', message: `l${i}` }));
     const kept = carryOver(flood, NOW);
-    assert.ok(kept.length <= 120, `kept ${kept.length}`);
+    assert.ok(kept.length <= CARRY_OVER_MAX, `kept ${kept.length}`);
     assert.equal(kept[kept.length - 1].message, 'l499', 'the newest lines are the ones kept');
   });
 
@@ -178,4 +181,15 @@ test('the log carries over a restart', async t => {
     assert.deepEqual(carryOver('not an array', NOW), []);
     assert.deepEqual(carryOver([null, { message: 'no timestamp' }, { at: 'soon' }], NOW), []);
   });
+});
+
+// Found 2026-12-19: a picture lost at 07:46 could not be traced -- both apps
+// carried only the last five minutes of their log over a restart, about
+// thirty lines, and that minute was long gone. A day is kept now.
+test('the log keeps a day across restarts, enough to trace a morning', () => {
+  assert.ok(CARRY_OVER_MS >= 24 * 60 * 60 * 1000, 'a day');
+  assert.ok(CARRY_OVER_MAX >= 1500, 'and enough lines for it');
+  const NOW = 1_800_000_000_000;
+  const morning = { at: NOW - 6 * 60 * 60 * 1000, kind: 'download', message: 'merged' };
+  assert.equal(carryOver([morning], NOW).length, 1, 'six hours ago is still there');
 });

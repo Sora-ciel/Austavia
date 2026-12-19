@@ -14,9 +14,9 @@
 // Nothing here touches the network or the DOM. It is a ring buffer and a diff,
 // both plain functions, so test/sync-log.test.js runs the real thing.
 
-// Enough to cover several minutes of ticks — long enough to catch a loop in the
-// act — without holding a session's whole history in memory.
-const MAX_ENTRIES = 300;
+// Enough for a day of an ordinary session (2026-12-19: a lost picture could not
+// be traced, the log having kept minutes), not a session's every tick for ever.
+export const MAX_ENTRIES = 2000;
 
 // Values are printed into the log, and a note can carry megabytes of base64, so
 // anything long is cut down before it is kept.
@@ -33,10 +33,14 @@ const MAX_VALUE_CHARS = 80;
 // from this run's lines. What is carried over is the minutes leading up to the
 // restart — the part describing the state that had to be killed.
 const STORAGE_KEY = 'syncLogTail';
-export const CARRY_OVER_MS = 5 * 60 * 1000;
-// A cap as well as a window, so a loop writing hundreds of lines a second
-// cannot fill storage with five minutes of itself.
-const CARRY_OVER_MAX = 120;
+// A day, not five minutes (2026-12-19): a picture was lost at 07:46 and by
+// the afternoon both apps' logs held only their last half hour, about thirty
+// lines, so how it happened could not be read back.
+export const CARRY_OVER_MS = 24 * 60 * 60 * 1000;
+// A cap as well as a window, so a loop writing lines every second cannot fill
+// storage with a day of itself. Lines are short (values cut to
+// MAX_VALUE_CHARS), so this stays well under a megabyte.
+export const CARRY_OVER_MAX = 1500;
 
 /**
  * Which lines from the last run are worth keeping, given when this one starts.
