@@ -67,6 +67,54 @@ a picture that cannot be fetched keeps the pass owed and it reruns at every
 sync check, reading every folder each time. Give up on a failing link after a
 few tries (or back off).
 
+### Where it stands (2026-12-19, later)
+
+Read from the cloud (staging, signed in) and the PC's own database: the
+picture was uploaded 2026-11-25 and is **still in cloud storage**
+(attachments/A Home/63d5240a.../src, 6.4 MB); only the folder's link to it
+was gone, from the cloud's copy, before 07:46 UTC. At that minute the phone
+still had the picture (now the Bin copy) and the PC its link (its kept
+copy). The exact sequence is lost -- both apps' logs keep ~30 entries.
+
+Fixed, test first (b0a894b, 5774f82):
+- The merge never deletes a picture or writing (src, content, trackUrl,
+  title, tasks, copy) for being absent on this side -- in the field merge
+  and when this device's block is taken whole.
+- Saving a folder is one transaction (no more delete-all, then write).
+
+Still owed before the full release:
+- **A plain upload** (only this device changed, no merge) of a folder read
+  with a missing file still sends it without that field. Make the loader
+  mark a missing stored file on the block instead of dropping the field
+  silently, and have saves and uploads keep the cloud's value for a marked
+  field.
+- The cloud picture pass reruns every sync check while a link keeps failing
+  (seen: every 30 s, reading every folder). Back off a failing link.
+- A sync log long enough to show a morning, so the next one can be traced.
+
+## The sync, redesigned -- next big piece (decided 2026-12-19)
+
+Sora: "I feel like there's a lot of freaking rules for our sync; wouldn't the
+most complex syncing in apps be simpler than all the syncing in my app?"
+Agreed: each fault was fixed with a rule of its own (conflict copies, stamps,
+owed folders, fingerprinted bases, block then field merges, files split out,
+pictures inside / by reference / as links / copied back, bins, renames), and
+together they lost a picture today. Mature apps use a few ideas everywhere.
+
+Direction, to design with Sora before any code:
+- **Each block its own record in the cloud, with its own version** --
+  different blocks never collide, no folder-wide merge or conflict copy.
+- **Pictures named by their content, everywhere** -- the same name on every
+  device and in the cloud, never inline, never a per-device link; keeping,
+  uploading, offline and cleaning up become "is it here? if not, fetch it".
+- (Considered, heavier: a CRDT library such as Yjs/Automerge.)
+
+When: **after the next full release, before more people and features pile
+onto the old sync** (Sora asked whether to do it early or after more fixes;
+early, since every fix to the old sync is thrown away and moving people's
+folders over only gets harder). Staged like the pictures-by-reference plan:
+both side by side, then the switch, old data kept until it has proven itself.
+
 ## Sora's notes on staging 0.8.703-b1, 2026-12-19
 
 3. **Newcomer pages, later** ("when we have nothing else to do or when I
