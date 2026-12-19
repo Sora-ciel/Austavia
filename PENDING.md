@@ -82,15 +82,14 @@ Fixed, test first (b0a894b, 5774f82):
   and when this device's block is taken whole.
 - Saving a folder is one transaction (no more delete-all, then write).
 
-Still owed before the full release:
-- **A plain upload** (only this device changed, no merge) of a folder read
-  with a missing file still sends it without that field. Make the loader
-  mark a missing stored file on the block instead of dropping the field
-  silently, and have saves and uploads keep the cloud's value for a marked
-  field.
-- The cloud picture pass reruns every sync check while a link keeps failing
-  (seen: every 30 s, reading every folder). Back off a failing link.
-- A sync log long enough to show a morning, so the next one can be traced.
+Also done the same day: a stored file not found is marked and filled from
+the cloud on upload, never sent as removed (missingFields.js); a failing
+picture link is retried later and later (1, 4, 16, 60 min, then left); the
+sync log keeps a day across restarts.
+
+To confirm before the full release: a staging build on the phone and the PC
+for a day of ordinary use -- and the next time anything goes missing, the
+sync log has the morning in it.
 
 ## The sync, redesigned -- next big piece (decided 2026-12-19)
 
