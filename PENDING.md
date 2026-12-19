@@ -52,7 +52,7 @@ picture blocks (117c2b1), the clean-up's in-use list (keysInUse).
 session):** A Home's picture block (63d5240a) has no `src` at all and no
 `__fileRefs` -- every other picture block on the phone has its picture in a
 stored file through `__fileRefs`. **The picture is intact in the Bin**, in
-"A Home (from phone, 19 Dec)" (made 2026-12-19 ~08:26 UTC; its block holds the
+"A Home (from phone, 19 Dec)" (made 2026-12-19 07:46 UTC; its block holds the
 picture inline, data:, 8.5 MB). That name is keepBothVersions': the folder
 changed on two devices, this device's version became the copy -- with the
 picture -- and the cloud's version became A Home, **without** it. So the cloud
