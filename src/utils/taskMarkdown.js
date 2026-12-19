@@ -24,11 +24,17 @@ export function plainTaskText(text) {
     .trim();
 }
 
-export function tasksToMarkdown(block) {
+/**
+ * `only`: 'todo' for the not-done list alone, 'done' for the done list alone
+ * (asked 2026-12-19: "copy the not done as markdown or the done list as
+ * markdown, in addition to the option that can be used to copy everything");
+ * anything else, everything, the not-done first.
+ */
+export function tasksToMarkdown(block, { only = 'all' } = {}) {
   const title = (block?.title || 'Task List').trim();
   const list = Array.isArray(block?.tasks) ? block.tasks : [];
-  const open = list.filter(task => !task?.done);
-  const done = list.filter(task => task?.done);
+  const open = only === 'done' ? [] : list.filter(task => !task?.done);
+  const done = only === 'todo' ? [] : list.filter(task => task?.done);
   const lines = [`# ${title}`, ''];
   for (const task of open) lines.push(`- [ ] ${plainTaskText(task.text)}`);
   for (const task of done) lines.push(`- [x] ${plainTaskText(task.text)}`);

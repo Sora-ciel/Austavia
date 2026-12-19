@@ -446,8 +446,10 @@
 
   async function handleCtxAction(id) {
     if (id === 'deleteList') { deleteTaskList(); return; }
-    if (id === 'copyMd' && taskBlock) {
-      const md = tasksToMarkdown(taskBlock);
+    // Everything, or only the to-do or the done list (asked 2026-12-19).
+    const only = { copyMd: 'all', copyMdTodo: 'todo', copyMdDone: 'done' }[id];
+    if (only && taskBlock) {
+      const md = tasksToMarkdown(taskBlock, { only });
       try { await navigator.clipboard.writeText(md); } catch {}
     }
   }
@@ -1169,7 +1171,12 @@
   <BlockContextMenu
     x={ctxMenu.x}
     y={ctxMenu.y}
-    items={[{ id: 'copyMd', label: 'Copy as Markdown' }, { id: 'deleteList', label: 'Delete list' }]}
+    items={[
+      { id: 'copyMd', label: 'Copy as Markdown' },
+      { id: 'copyMdTodo', label: 'Copy To Do as Markdown' },
+      { id: 'copyMdDone', label: 'Copy Done as Markdown' },
+      { id: 'deleteList', label: 'Delete list' }
+    ]}
     colorEdit={true}
     bgColor={taskBlock.bgColor || '#000000'}
     textColor={taskBlock.textColor || '#ffffff'}

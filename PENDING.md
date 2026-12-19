@@ -33,8 +33,6 @@ each off in the commit that lands it.
    "NF - FEAR" (Sora's file, ~/Music/NF - FEAR(MP3_160K).mp3, theirs: used
    locally only).
 2. **Shuffle plays each song once in the whole pool** before any repeats.
-3. **Task mode's menu: copy only the not-done list, or only the done list, as
-   markdown**, besides the existing "Copy as markdown" (everything).
 
 ## A picture block lost its picture -- first, before any release (2026-12-19)
 
@@ -1094,6 +1092,7 @@ list below with what was observed.
 
 | Shipped | What to look for |
 | --- | --- |
+| next | **Copy To Do / Done as Markdown** (2026-12-19): in Task mode, right-click (hold) the list's empty space: Copy as Markdown (everything, not-done first), Copy To Do as Markdown, Copy Done as Markdown. Not seen in a browser -- the signed-in test folder had no task list, and none was made in Sora's account. |
 | staging 0.8.703-b6 (APK and .deb, 2026-12-19) | A day of ordinary use on the phone and the PC before the full release. Carries the lost-picture fixes (the merge keeps missing pictures and writing, saving is one step, a missing stored file is marked and filled from the cloud on upload), the retry back-off, a day of sync log, and Playlist's list. If anything goes missing: Settings > Sync log on both devices, before anything else. |
 | staging 0.8.703-b5 (APK on Sora's phone, 2026-12-19) | **Playlist's long list, fast**: covers wait until the list stops, rows are reused, rows measured only when something can change, scroll anchoring off. Sora: "it's a lot better". b4 without the anchoring ran on by itself to the top or bottom and jumped lines -- if that ever comes back, anchoring is the first suspect. The calendar sheet has more room to press (2f8f0fe). |
 | staging 0.8.703-b3 (APK on Sora's phone, and .deb, 2026-12-19) | b2 plus: pasting a picture copied on a website, Save image, the scrollbar once a frame, a closed arrow skipped by the keys, the calendar's sheet. The .deb carries the Rust fetch for pictures from the web. |
