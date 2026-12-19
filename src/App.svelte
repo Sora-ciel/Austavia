@@ -1612,6 +1612,9 @@
   // last open, and never worth syncing. See utils/shuffleHistory.js.
   let shufflePlayed = EMPTY_SHUFFLE.played;
   let shufflePosition = EMPTY_SHUFFLE.position;
+  // The songs heard this shuffle round: none comes back until every song in
+  // the pool has played (asked 2026-12-19; utils/shuffleHistory.js).
+  let shuffleRound = [];
 
   function loadShufflePath() {
     try {
@@ -1619,6 +1622,7 @@
       const stored = readPath(localStorage.getItem(SHUFFLE_PATH_KEY));
       shufflePlayed = stored.played;
       shufflePosition = stored.position;
+      shuffleRound = stored.round;
     } catch {
       // A browser with storage off simply starts a fresh path.
     }
@@ -1629,7 +1633,8 @@
       if (typeof localStorage === 'undefined') return;
       localStorage.setItem(SHUFFLE_PATH_KEY, pathToStore({
         played: shufflePlayed,
-        position: shufflePosition
+        position: shufflePosition,
+        round: shuffleRound
       }));
     } catch {
       /* ignore persistence failures */
@@ -1806,9 +1811,10 @@
     // ahead of it is dropped. Stepping passes remember: false and moves the
     // position itself, since walking a path must not rewrite it.
     if (remember) {
-      const path = rememberPlayed({ played: shufflePlayed, position: shufflePosition, trackId });
+      const path = rememberPlayed({ played: shufflePlayed, position: shufflePosition, round: shuffleRound, trackId });
       shufflePlayed = path.played;
       shufflePosition = path.position;
+      shuffleRound = path.round;
       persistShufflePath();
     }
     showCoverFor(trackId);
@@ -1889,6 +1895,7 @@
       const stepped = stepShuffle({
         played: shufflePlayed,
         position: shufflePosition,
+        round: shuffleRound,
         queue: musicQueue,
         currentId: nowPlayingId,
         delta: offset
@@ -1896,6 +1903,7 @@
       if (!stepped.trackId) return;
       shufflePlayed = stepped.played;
       shufflePosition = stepped.position;
+      shuffleRound = stepped.round;
       persistShufflePath();
       playMusicTrack(stepped.trackId, [], { remember: false });
       return;

@@ -68,6 +68,7 @@ const randomFrom = (candidates) => candidates[Math.floor(Math.random() * candida
 export function stepShuffle({
   played = [],
   position = -1,
+  round = [],
   queue = [],
   currentId = null,
   delta = 1,
@@ -77,28 +78,39 @@ export function stepShuffle({
   const path = Array.isArray(played) ? played : [];
   const at = Number.isInteger(position) ? position : -1;
   const pool = (Array.isArray(queue) ? queue : []).filter(Boolean);
-  const unchanged = { trackId: null, played: path, position: at };
+  const heard = Array.isArray(round) ? round : [];
+  const unchanged = { trackId: null, played: path, position: at, round: heard };
 
   if (!pool.length) return unchanged;
 
   if (delta < 0) {
     // Back through what was actually heard.
     if (at <= 0) return unchanged;
-    return { trackId: path[at - 1], played: path, position: at - 1 };
+    return { trackId: path[at - 1], played: path, position: at - 1, round: heard };
   }
 
   // Forward, and still inside what has been heard: re-walk it.
   if (at >= 0 && at < path.length - 1) {
-    return { trackId: path[at + 1], played: path, position: at + 1 };
+    return { trackId: path[at + 1], played: path, position: at + 1, round: heard };
   }
 
-  // At the end: something new. Anything but what is playing, so a queue of two
-  // alternates rather than repeating itself.
-  const candidates = pool.filter((id) => id !== currentId);
+  // At the end: something new -- nothing heard this round, so every song in
+  // the pool plays once before any comes back (asked 2026-12-19: "only play a
+  // shuffled music once in the whole pool"). When all have, a new round, and
+  // never on what is playing, so a queue of two alternates.
+  const inPool = new Set(pool);
+  const thisRound = heard.filter((id) => inPool.has(id));
+  const heardSet = new Set(thisRound);
+  let candidates = pool.filter((id) => id !== currentId && !heardSet.has(id));
+  let nextRound = thisRound;
+  if (!candidates.length) {
+    candidates = pool.filter((id) => id !== currentId);
+    nextRound = [];
+  }
   const chosen = candidates.length ? pick(candidates) : pool[0];
   if (!chosen) return unchanged;
 
-  return append({ played: path, position: at, trackId: chosen, limit });
+  return { ...append({ played: path, position: at, trackId: chosen, limit }), round: [...nextRound, chosen] };
 }
 
 /**
@@ -108,16 +120,19 @@ export function stepShuffle({
  * and a "forward" that led somewhere unrelated to what is playing would be
  * worse than none.
  */
-export function rememberPlayed({ played = [], position = -1, trackId, limit = MAX_REMEMBERED } = {}) {
+export function rememberPlayed({ played = [], position = -1, round = [], trackId, limit = MAX_REMEMBERED } = {}) {
   const path = Array.isArray(played) ? played : [];
   const at = Number.isInteger(position) ? position : -1;
-  if (!trackId) return { played: path, position: at };
+  const heard = Array.isArray(round) ? round : [];
+  if (!trackId) return { played: path, position: at, round: heard };
+  // A song played by hand is heard this round too.
+  const nextRound = heard.includes(trackId) ? heard : [...heard, trackId];
 
   // Already standing on it — pressing play on the track that is playing should
   // not make the path longer.
-  if (path[at] === trackId) return { played: path, position: at };
+  if (path[at] === trackId) return { played: path, position: at, round: nextRound };
 
-  return append({ played: path, position: at, trackId, limit });
+  return { ...append({ played: path, position: at, trackId, limit }), round: nextRound };
 }
 
 function append({ played, position, trackId, limit, batch = TRIM_BATCH }) {
@@ -178,19 +193,22 @@ export const STORAGE_KEY = 'shufflePath';
 export function readPath(raw) {
   try {
     const parsed = typeof raw === 'string' && raw ? JSON.parse(raw) : null;
-    if (!parsed || !Array.isArray(parsed.played)) return { played: [], position: -1 };
+    if (!parsed || !Array.isArray(parsed.played)) return { played: [], position: -1, round: [] };
 
     const played = parsed.played.filter((id) => typeof id === 'string' && id);
     const position = Number.isInteger(parsed.position) ? parsed.position : played.length - 1;
+    // The songs heard this round (2026-12-19), kept apart from the path, which
+    // remembers only MAX_REMEMBERED.
+    const round = Array.isArray(parsed.round) ? parsed.round.filter((id) => typeof id === 'string' && id) : [];
     // A position that points outside the path is worse than no position: it
     // would make back and forward disagree about where they are.
-    return { played, position: Math.max(-1, Math.min(position, played.length - 1)) };
+    return { played, position: Math.max(-1, Math.min(position, played.length - 1)), round };
   } catch {
-    return { played: [], position: -1 };
+    return { played: [], position: -1, round: [] };
   }
 }
 
-/** What to write down. Nothing else about the path is worth keeping. */
-export function pathToStore({ played = [], position = -1 } = {}) {
-  return JSON.stringify({ played, position });
+/** What to write down: the path, where you stand on it, and this round. */
+export function pathToStore({ played = [], position = -1, round = [] } = {}) {
+  return JSON.stringify({ played, position, round });
 }

@@ -32,7 +32,6 @@ each off in the commit that lands it.
 1. **Some songs break going on to the next one when they play to the end** --
    "NF - FEAR" (Sora's file, ~/Music/NF - FEAR(MP3_160K).mp3, theirs: used
    locally only).
-2. **Shuffle plays each song once in the whole pool** before any repeats.
 
 ## A picture block lost its picture -- first, before any release (2026-12-19)
 
@@ -1092,6 +1091,7 @@ list below with what was observed.
 
 | Shipped | What to look for |
 | --- | --- |
+| next | **Shuffle, once through the pool** (2026-12-19): with shuffle on in a playlist, skip forward through it -- no song comes back until every one has played; then a new round, never starting on the song just heard. Back still goes back through what was heard. Survives a restart. |
 | next | **Copy To Do / Done as Markdown** (2026-12-19): in Task mode, right-click (hold) the list's empty space: Copy as Markdown (everything, not-done first), Copy To Do as Markdown, Copy Done as Markdown. Not seen in a browser -- the signed-in test folder had no task list, and none was made in Sora's account. |
 | staging 0.8.703-b6 (APK and .deb, 2026-12-19) | A day of ordinary use on the phone and the PC before the full release. Carries the lost-picture fixes (the merge keeps missing pictures and writing, saving is one step, a missing stored file is marked and filled from the cloud on upload), the retry back-off, a day of sync log, and Playlist's list. If anything goes missing: Settings > Sync log on both devices, before anything else. |
 | staging 0.8.703-b5 (APK on Sora's phone, 2026-12-19) | **Playlist's long list, fast**: covers wait until the list stops, rows are reused, rows measured only when something can change, scroll anchoring off. Sora: "it's a lot better". b4 without the anchoring ran on by itself to the top or bottom and jumped lines -- if that ever comes back, anchoring is the first suspect. The calendar sheet has more room to press (2f8f0fe). |

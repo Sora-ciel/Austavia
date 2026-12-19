@@ -172,16 +172,16 @@ test('a path written down comes back the same', () => {
 test('a position that points outside the path is brought back inside it', () => {
   // Worse than no position: back and forward would disagree about where they
   // are standing.
-  assert.deepEqual(readPath('{"played":["a","b"],"position":9}'), { played: ['a', 'b'], position: 1 });
-  assert.deepEqual(readPath('{"played":["a","b"],"position":-5}'), { played: ['a', 'b'], position: -1 });
+  assert.deepEqual(readPath('{"played":["a","b"],"position":9}'), { played: ['a', 'b'], position: 1, round: [] });
+  assert.deepEqual(readPath('{"played":["a","b"],"position":-5}'), { played: ['a', 'b'], position: -1, round: [] });
 });
 
 test('a stored path that cannot be read starts empty rather than throwing', () => {
-  assert.deepEqual(readPath('not json'), { played: [], position: -1 });
-  assert.deepEqual(readPath(''), { played: [], position: -1 });
-  assert.deepEqual(readPath(null), { played: [], position: -1 });
-  assert.deepEqual(readPath('{"played":"nope"}'), { played: [], position: -1 });
-  assert.deepEqual(readPath('{"played":[1,2,null,"a"]}'), { played: ['a'], position: 0 });
+  assert.deepEqual(readPath('not json'), { played: [], position: -1, round: [] });
+  assert.deepEqual(readPath(''), { played: [], position: -1, round: [] });
+  assert.deepEqual(readPath(null), { played: [], position: -1, round: [] });
+  assert.deepEqual(readPath('{"played":"nope"}'), { played: [], position: -1, round: [] });
+  assert.deepEqual(readPath('{"played":[1,2,null,"a"]}'), { played: ['a'], position: 0, round: [] });
 });
 
 test('songs deleted since last time are taken out of the path', () => {
@@ -210,4 +210,45 @@ test('pruning with nothing to prune against leaves the path alone', () => {
   const path = { played: ['a', 'b'], position: 1 };
   assert.deepEqual(prunePath(path), path);
   assert.deepEqual(prunePath({ ...path, known: new Set(['a', 'b']) }), path);
+});
+
+// Asked 2026-12-19, and wanted -- not an accident: "improve the shuffle in
+// Playlist mode for it to only play a shuffled music once in the whole pool".
+// Each pick came from the whole list but the song playing, so a song could
+// come back before the others had their turn. Now a round: nothing heard this
+// round is picked again until every song in the pool has played.
+import { stepShuffle as step, rememberPlayed as remember, readPath as read, pathToStore as store } from '../src/utils/shuffleHistory.js';
+
+test('shuffle plays every song in the pool once before any comes back', () => {
+  const queue = ['a', 'b', 'c', 'd', 'e'];
+  let state = { played: [], position: -1, round: [] };
+  let current = null;
+  const heard = [];
+  for (let i = 0; i < queue.length; i += 1) {
+    const next = step({ ...state, queue, currentId: current, delta: 1 });
+    state = next;
+    current = next.trackId;
+    heard.push(current);
+  }
+  assert.equal(new Set(heard).size, queue.length, `heard ${heard.join(',')}`);
+});
+
+test('once all have played, a new round starts, and not on the song just heard', () => {
+  const queue = ['a', 'b', 'c'];
+  const next = step({ played: ['a', 'b', 'c'], position: 2, round: ['a', 'b', 'c'], queue, currentId: 'c', delta: 1, pick: list => list[0] });
+  assert.notEqual(next.trackId, 'c');
+  assert.deepEqual(next.round, [next.trackId], 'a fresh round');
+});
+
+test('a song played by hand counts as heard this round', () => {
+  const after = remember({ played: [], position: -1, round: [], trackId: 'b' });
+  assert.deepEqual(after.round, ['b']);
+  const next = step({ ...after, queue: ['a', 'b'], currentId: 'b', delta: 1 });
+  assert.equal(next.trackId, 'a');
+});
+
+test('the round lasts across a restart, even for a library longer than the path remembers', () => {
+  const round = Array.from({ length: 900 }, (_, i) => `t${i}`);
+  const kept = read(store({ played: ['t1'], position: 0, round }));
+  assert.equal(kept.round.length, 900);
 });
