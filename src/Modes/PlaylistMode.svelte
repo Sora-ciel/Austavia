@@ -18,7 +18,7 @@
     extensionOf,
     audioAcceptFor
   } from '../utils/audioTags.js';
-  import { windowRange } from '../utils/listWindow.js';
+  import { windowRange, whenSettled } from '../utils/listWindow.js';
   import { SCREENSHOT_EVENT, rowsForCapture, listScale } from '../utils/screenshotDelivery.js';
   import { playbackPool, openingPlaylist } from '../utils/playlistPlayback.js';
   import {
@@ -273,7 +273,33 @@
   // that said the library was sixteen tracks long.
   //
   // Nothing is assigned unless it differs, so this settles rather than looping.
-  afterUpdate(measureList);
+  //
+  // Not after a redraw that only scrolled, though: each one forced a layout
+  // three times over for numbers scrolling cannot change -- 3.2 s of a
+  // 30-second drag on the phone (2026-12-19). It waits for something that
+  // can: the songs shown, the list's size, the header above the rows.
+  let measureWanted = true;
+  $: visibleTracks, searchNeedle, listViewport, (measureWanted = true);
+  afterUpdate(() => {
+    if (!measureWanted) return;
+    measureList();
+    // No row yet to measure: look again after the next redraw.
+    measureWanted = rowHeight === 0;
+  });
+  let headerWatch = null;
+  onMount(() => {
+    if (typeof ResizeObserver === 'undefined') return;
+    headerWatch = new ResizeObserver(() => { measureWanted = true; measureList(); });
+    const watchHeader = () => {
+      headerWatch.disconnect();
+      if (!listEl) return;
+      for (const child of listEl.children) if (child !== rowsEl) headerWatch.observe(child);
+    };
+    watchHeader();
+    const children = new MutationObserver(watchHeader);
+    if (listEl) children.observe(listEl, { childList: true });
+    return () => { headerWatch?.disconnect(); children.disconnect(); };
+  });
 
   // While a screenshot is drawn, the rows it can hold are drawn too, from the
   // top -- otherwise the picture is of the empty space that stands in for
@@ -302,7 +328,10 @@
         count: visibleTracks.length
       });
   $: renderedTracks = visibleTracks.slice(rowWindow.start, rowWindow.end);
-  $: loadCoversFor(renderedTracks);
+  // Covers wait until the list stops moving (whenSettled, listWindow.js;
+  // measured on the phone 2026-12-19 -- a fast drag fetched hundreds).
+  const loadCoversWhenSettled = whenSettled(rows => loadCoversFor(rows));
+  $: loadCoversWhenSettled(renderedTracks);
   $: listedTracks = searchNeedle
     ? playlistTracks.filter(track => matchesSearch(track, searchNeedle))
     : playlistTracks;
@@ -367,7 +396,23 @@
     // Browsing never opens the audio file; that's for playback and the
     // explicit re-read, which know they're paying for it.
     const blob = await ensureMusicCover(trackId, { deepScan: false });
-    if (blob) coverUrls = { ...coverUrls, [trackId]: URL.createObjectURL(blob) };
+    if (blob) addCover(trackId, URL.createObjectURL(blob));
+  }
+
+  // Covers join the list a frame's worth at a time: each one rebuilt the
+  // whole list of covers, and redrew every row, on its own (2026-12-19).
+  let coverBatch = null;
+  let coverFlush = 0;
+  function addCover(trackId, url) {
+    (coverBatch ||= {})[trackId] = url;
+    if (!coverFlush) coverFlush = requestAnimationFrame(flushCovers);
+  }
+  function flushCovers() {
+    if (coverFlush) cancelAnimationFrame(coverFlush);
+    coverFlush = 0;
+    if (!coverBatch) return;
+    coverUrls = { ...coverUrls, ...coverBatch };
+    coverBatch = null;
   }
 
   // Fetched for the rows currently rendered, which is one page rather than the
@@ -377,6 +422,7 @@
   // enough that the extra machinery buys nothing.
   async function loadCoversFor(list) {
     for (const track of list) await loadCoverFor(track.id);
+    flushCovers();
   }
 
   onDestroy(() => {
@@ -1464,6 +1510,11 @@
   .pl-tracks {
     min-height: 0;
     overflow-y: auto;
+    /* The list sets its own scroll from the rows it draws (listWindow.js);
+       the browser's scroll anchoring, correcting for the spacer above the
+       rows, fought it once rows were reused -- the list ran on by itself to
+       the top or the bottom, and jumped (seen on the phone, 2026-12-19). */
+    overflow-anchor: none;
     padding: 10px 12px;
     background: var(--mode-surface, var(--canvas-inner-bg, #000));
   }
@@ -1977,7 +2028,10 @@
       {:else}
         <div class="pl-rows" bind:this={rowsEl}>
         <div style="height:{rowWindow.padTop}px" aria-hidden="true"></div>
-        {#each renderedTracks as track (track.id)}
+        <!-- Rows reused as the list scrolls rather than thrown away and
+             built again (not keyed): what a music app's list does, and most
+             of a fast drag's work otherwise (measured 2026-12-19). -->
+        {#each renderedTracks as track}
           {@const available = playable.has(track.id)}
           <div
             class="pl-track"

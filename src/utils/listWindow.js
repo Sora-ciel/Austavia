@@ -70,3 +70,28 @@ export function windowRange({
     padBottom: (total - end) * height
   };
 }
+
+/**
+ * How long a list must be still before its rows' covers are fetched.
+ *
+ * Measured on the phone, 2026-12-19, dragging the scrollbar of a long song
+ * list: each row coming into view fetched its cover from the device's store
+ * at once, and each one rebuilt the list of covers -- hundreds while the list
+ * flew past, most for rows already gone. A music app shows placeholders while
+ * the list moves and covers once it stops; so does this.
+ */
+export const COVER_SETTLE_MS = 150;
+
+/**
+ * `run` called with the last value given, once nothing new has come for
+ * COVER_SETTLE_MS. `clock` is passed by tests.
+ */
+export function whenSettled(run, clock = globalThis) {
+  let timer = null;
+  let latest;
+  return value => {
+    latest = value;
+    if (timer !== null) clock.clearTimeout(timer);
+    timer = clock.setTimeout(() => { timer = null; run(latest); }, COVER_SETTLE_MS);
+  };
+}

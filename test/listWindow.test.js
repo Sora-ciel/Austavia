@@ -86,3 +86,26 @@ test('nonsense scroll positions are treated as the top', () => {
 test('called with nothing at all, it does not throw', () => {
   assert.deepEqual(windowRange(), { start: 0, end: 0, padTop: 0, padBottom: 0 });
 });
+
+// Measured on the phone, 2026-12-19, dragging the scrollbar of a long song
+// list ("song list was by far the most laggy and slow"): every row coming
+// into view fetched its cover at once, and each cover rebuilt the whole list
+// of covers -- hundreds while the list flew past. Covers wait until it stops,
+// as a music app's do.
+import { whenSettled, COVER_SETTLE_MS } from '../src/utils/listWindow.js';
+
+test('while the list is moving, no cover is fetched; once it stops, the rows showing then are', () => {
+  const timers = [];
+  const clock = { setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, clearTimeout: id => { timers[id - 1] = null; } };
+  const fetched = [];
+  const settle = whenSettled(rows => fetched.push(rows), clock);
+  settle(['a', 'b']);
+  settle(['c', 'd']);
+  settle(['e', 'f']);
+  assert.equal(fetched.length, 0, 'nothing while it moves');
+  const live = timers.filter(Boolean);
+  assert.equal(live.length, 1, 'one wait, renewed by each move');
+  assert.equal(live[0].ms, COVER_SETTLE_MS);
+  live[0].fn();
+  assert.deepEqual(fetched, [['e', 'f']], 'only the rows it stopped on');
+});
