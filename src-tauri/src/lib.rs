@@ -1,6 +1,7 @@
 mod bench;
 mod audio_server;
 mod external_links;
+mod web_pictures;
 mod file_drops;
 mod local_http;
 mod popup_input;
@@ -151,6 +152,7 @@ pub fn run() {
       sign_in_window::open_sign_in_window,
       audio_server::serve_audio,
       external_links::open_in_browser,
+      web_pictures::fetch_web_picture,
       file_drops::read_dropped_file,
       popup_input::set_popup_input_area,
       bench::bench_requested,

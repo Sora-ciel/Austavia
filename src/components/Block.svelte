@@ -73,6 +73,7 @@
     initialResolvedSrc={block.resolvedSrc}
     initialAttachmentRequiresAuth={block.attachmentRequiresAuth}
     initialCrop={pageCrop !== undefined ? pageCrop : block.crop}
+    initialCopy={block.copy}
     on:delete
     on:update
     on:focusToggle

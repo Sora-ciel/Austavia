@@ -36,6 +36,7 @@ const DEVICE_ONLY = {
   'utils/habitStore.js': 'only reads the old private list, to move it into the folder',
   'utils/musicCovers.js': 'tracks known to have no cover, a cache',
   'utils/scrollMemory.js': 'scroll positions',
+  'utils/webPictureSetting.js': 'whether pictures from the web show our copy or the site\'s link, on this device -- both are kept and synced either way (asked 2026-12-19)',
   'utils/storageJournal.js': 'a diagnostic log of what this device held',
   'utils/syncLog.js': 'a diagnostic log of this device\'s syncs',
   'utils/taskGoalRings.js': 'objective rings stopped on this device (as a timer\'s are)',

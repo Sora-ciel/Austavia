@@ -5022,7 +5022,7 @@
     if (!actualChangedKeys.length) {
       return;
     }
-    if (existing.type === 'image' && actualChangedKeys.includes('src')) {
+    if (existing.type === 'image' && (actualChangedKeys.includes('src') || actualChangedKeys.includes('copy'))) {
       markCloudAttachmentDirty();
     }
 

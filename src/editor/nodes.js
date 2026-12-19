@@ -9,6 +9,9 @@ import Image from '@tiptap/extension-image';
 import { ListItem } from '@tiptap/extension-list-item';
 import { TaskItem } from '@tiptap/extension-list';
 import { showPicture } from '../utils/pictureStore.js';
+import { isWebPicture, shownPicture, COPY_ATTRIBUTE } from '../utils/webPictures.js';
+import { copyWebPicture } from '../utils/webPictureCopy.js';
+import { keepWebCopy, keepingWebCopy } from '../utils/webPictureSetting.js';
 
 // A separator that sits in a line rather than breaking it.
 //
@@ -216,6 +219,13 @@ export const ResizableImage = Image.extend({
           return { width: attributes.width, style: `width: ${attributes.width}` };
         }
       },
+      // Our copy of a picture from a website, kept beside its link (asked
+      // 2026-12-19; utils/webPictures.js). Both are kept; the setting picks.
+      copy: {
+        default: null,
+        parseHTML: element => element.getAttribute(COPY_ATTRIBUTE) || null,
+        renderHTML: attributes => (attributes.copy ? { [COPY_ATTRIBUTE]: attributes.copy } : {})
+      },
       // inline flows with the sentence; left/right float so text wraps
       // alongside; center puts it on its own centred line.
       align: {
@@ -278,8 +288,36 @@ export const ResizableImage = Image.extend({
 
       const img = document.createElement('img');
       // A picture kept by reference is looked up; anything else is used
-      // as it is (utils/pictureStore.js).
-      showPicture(img, node.attrs.src);
+      // as it is (utils/pictureStore.js). A picture from a website shows our
+      // copy or its link, as the setting says, and the copy when the link
+      // does not load (utils/webPictures.js).
+      let attrs = node.attrs;
+      let linkFailed = false;
+      const show = () => {
+        const chosen = shownPicture({ src: attrs.src, copy: attrs.copy }, { keepCopy: keepingWebCopy(), linkFailed });
+        if (img.dataset.pictureSrc !== chosen) showPicture(img, chosen);
+      };
+      img.addEventListener('error', () => {
+        if (attrs.copy && img.dataset.pictureSrc === attrs.src && !linkFailed) { linkFailed = true; show(); }
+      });
+      const stopSetting = keepWebCopy.subscribe(() => show());
+      // No copy yet of a picture from a website: one is made, and kept beside
+      // the link -- not a step anybody undoes.
+      const askForCopy = () => {
+        if (!isWebPicture(attrs.src) || attrs.copy || !view.isEditable) return;
+        const wanted = attrs.src;
+        copyWebPicture(wanted).then(ref => {
+          if (!ref || typeof getPos !== 'function') return;
+          const pos = getPos();
+          if (typeof pos !== 'number') return;
+          const current = view.view.state.doc.nodeAt(pos);
+          if (!current || current.attrs.src !== wanted || current.attrs.copy) return;
+          view.view.dispatch(
+            view.view.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, copy: ref }).setMeta('addToHistory', false)
+          );
+        });
+      };
+      askForCopy();
       if (node.attrs.alt) img.alt = node.attrs.alt;
       if (node.attrs.title) img.title = node.attrs.title;
       if (node.attrs.width) img.style.width = node.attrs.width;
@@ -347,7 +385,10 @@ export const ResizableImage = Image.extend({
         // The image is a leaf — let ProseMirror handle every other update.
         update: updated => {
           if (updated.type.name !== node.type.name) return false;
-          if (img.dataset.pictureSrc !== updated.attrs.src) showPicture(img, updated.attrs.src);
+          if (updated.attrs.src !== attrs.src) linkFailed = false;
+          attrs = updated.attrs;
+          show();
+          askForCopy();
           img.style.width = updated.attrs.width || '';
           const align = updated.attrs.align || 'inline';
           wrap.dataset.align = align;
@@ -360,6 +401,7 @@ export const ResizableImage = Image.extend({
           return true;
         },
         destroy: () => {
+          stopSetting();
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
         }

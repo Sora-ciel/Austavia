@@ -50,24 +50,6 @@ each off in the commit that lands it.
    restart all 12 on screen showed from the copies ("this time it worked").
    What was left -- a picture looked for before its copy existed kept its
    link until a restart -- fixed in 0c8e5fc.
-5. **Pictures pasted from the web stay web links.** Sora's folder has six
-   pictures in writing that are links to i.pinimg.com: shown from
-   Pinterest, never uploaded to our cloud, gone offline or if Pinterest
-   drops them. Sora: "I thought they would [be synced by our cloud as an
-   image] ... if Pinterest removes the image then the image will disappear."
-   They should be kept as our own pictures. The catch: Pinterest does not
-   let a page fetch its pictures (no Access-Control-Allow-Origin, checked
-   2026-12-19), so the webview cannot download them itself -- it needs the
-   native side (Android's own HTTP, the desktop apps' Rust) or, on the
-   website, a server that fetches for it. To decide with Sora.
-   **Direction, 2026-12-19:** both, by choice. Sora: "we should be able to
-   want [it] from the link, because it might be a way to change that image
-   everywhere if you want, from the sites where you pasted it. But you
-   should also be able to choose to have it permanent." So a web picture is
-   either *linked* (follows the site) or *kept* (our copy, synced, the site
-   can no longer touch it). Open: which one a paste gives, and what a linked
-   one shows offline or once the site drops it.
-
 ## Bloat, measured 2026-11-21
 
 Asked: "check if our app is bloated ... if we reuse things but have them in
@@ -1027,6 +1009,7 @@ list below with what was observed.
 
 | Shipped | What to look for |
 | --- | --- |
+| next | **Pictures from the web, link and copy** (2026-12-19, docs/superpowers/specs/2026-12-19-web-pictures-design.md): open the folder with the six Pinterest pictures on the phone (or the PC app) with wifi: each gets our copy beside its link -- Settings > Advanced > Pictures from the web > Keep a copy, on by default, shows the copy; off shows the site's link, and the copy when the link fails. Then offline after a restart: all six show. Paste a picture from Pinterest into a note, and make a picture block from a web picture: the same. The website copies nothing itself (the page may not fetch from Pinterest); a device with the app does, and the copy syncs. |
 | staging 0.8.703-b1 (APK, 2026-12-19) | Installed on Sora's phone (Arial Staging). Carries every "next" row below: scrollbars, task selection, rename keyboard, Enter in tasks, Canvas room, calendar, update line (staging shows none), background crop, newcomer pages, pictures kept on the device. |
 | next | **Pictures kept on the device, offline** (2026-12-19): on the phone, with wifi, open the app and wait a minute (the pass runs after the first sync check once the app opens, then after a sync check that brought a folder in or had a picture fail); then close it, turn wifi off and open it: every picture block, picture in a note and background shows. A picture added on the other device shows offline too once this device has been online for a moment. Sync log: "pictures from the cloud kept on this device". |
 | next | **Newcomer pages** (2026-12-19, design in docs/superpowers/specs/2026-12-19-newcomer-pages-design.md): on a fresh device (no folders) the starting folder opens with the pages over it -- check they stay open on the phone and the PC (they close if the mode changes during the start). Next / Skip / Done bottom right; changing mode closes them, Settings opens over them; Settings > Newcomer pages reopens from page 1. The starting folder now has a short note instead of the long guide. The calendar stays in the starting folder (Sora, 2026-12-19: "your move was the right one"). |

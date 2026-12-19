@@ -140,7 +140,8 @@ const REQUIRED_FIREBASE_KEYS = [
 ];
 
 const FIREBASE_SDK_VERSION = '11.7.0';
-const ATTACHMENT_FIELDS = ['src', 'content', 'trackUrl'];
+// `copy`: a picture block's copy of a picture from a website (2026-12-19).
+const ATTACHMENT_FIELDS = ['src', 'content', 'trackUrl', 'copy'];
 
 // Bump when the shape of a synced file payload changes in a way older
 // instances can't read as-is. The backend migrates old payloads forward on

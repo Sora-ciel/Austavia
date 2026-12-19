@@ -13,6 +13,10 @@
   import { isDoubleTap } from '../utils/doubleTap.js';
   import { readAsDataUrl } from '../utils/dataUrl.js';
   import { keptPicture, pictureUrl, pictureUrls, resolvePicture } from '../utils/pictureStore.js';
+  import { isWebPicture, shownPicture } from '../utils/webPictures.js';
+  import { copyWebPicture } from '../utils/webPictureCopy.js';
+  import { keepWebCopy } from '../utils/webPictureSetting.js';
+  import { onMount } from 'svelte';
 
   const appDialogs = getContext('appDialogs');
   const dispatch = createEventDispatcher();
@@ -34,6 +38,8 @@
    * wherever the picture is.
    */
   export let initialCrop = null;
+  // Our copy of a picture from a website, beside its link (utils/webPictures.js).
+  export let initialCopy = null;
   $: crop = normalizeCrop(initialCrop);
 
   const HEADER_HEIGHT = 30;
@@ -52,7 +58,27 @@
 
   // A picture kept on the device by reference (utils/pictureStore.js) is
   // shown from there; '' for the moment it takes to look up.
-  $: mediaSrc = typeof src === 'string' ? pictureUrl(src, $pictureUrls) : resolvedSrc || '';
+  // A picture from a website shows our copy or its link, as the setting
+  // says, and the copy when the link does not load (asked 2026-12-19).
+  let copy = initialCopy;
+  let linkFailed = false;
+  $: shownSrc = typeof src === 'string' ? shownPicture({ src, copy }, { keepCopy: $keepWebCopy, linkFailed }) : src;
+  $: mediaSrc = typeof src === 'string' ? pictureUrl(shownSrc, $pictureUrls) : resolvedSrc || '';
+  function onMediaError() {
+    if (copy && shownSrc === src && !linkFailed) linkFailed = true;
+  }
+  // No copy yet of a picture from a website: one is made and kept beside the
+  // link, not as a step anybody undoes.
+  function askForCopy() {
+    if (!isWebPicture(src) || copy) return;
+    const wanted = src;
+    copyWebPicture(wanted).then(ref => {
+      if (!ref || src !== wanted || copy) return;
+      copy = ref;
+      shell?.commit(['copy'], { pushToHistory: false }, { src, copy });
+    });
+  }
+  onMount(askForCopy);
   $: hasStorageAttachment = src && typeof src === 'object' && src.type === 'storage';
   let attemptedInitialAutoFit = false;
 
@@ -64,7 +90,7 @@
     aspectRatio = width / height;
     size = { width, height: height + headerHeight() };
     shell?.setSize(size);
-    shell?.commit(keys, opts, { src });
+    shell?.commit(keys, opts, { src, copy });
   }
 
   async function onMediaChange(e) {
@@ -83,6 +109,8 @@
     // video stays in the block as it was.
     const video = file.type.startsWith('video/');
     src = video ? await readAsDataUrl(file) : await keptPicture(file);
+    copy = null;
+    linkFailed = false;
     resolvedSrc = null;
     attachmentRequiresAuth = false;
     attemptedInitialAutoFit = true;
@@ -246,6 +274,7 @@
           class:clickable={true}
           class:hidden-under-crop={showCrop}
           on:load={noteNaturalSize}
+          on:error={onMediaError}
           on:click|stopPropagation={handleMediaClick}
           on:dblclick|stopPropagation={openViewer}
           on:touchend={handleMediaTouchEnd}

@@ -23,6 +23,7 @@
    * this one instead of only the one that is here.
    */
   import { createEventDispatcher } from 'svelte';
+  import { keepWebCopy } from '../utils/webPictureSetting.js';
   import {
     DEFAULT_SCALES,
     MIN_SCALE,
@@ -105,6 +106,19 @@
       </span>
       <span class="row-chevron" aria-hidden="true">›</span>
     </button>
+  </div>
+
+  <!-- Pictures from the web keep their link and a copy of ours; this picks
+       which is shown, on this device (asked 2026-12-19, utils/webPictures.js). -->
+  <div class="tab-section adv-card">
+    <h4>Pictures from the web</h4>
+    <label class="settings-row web-copy-row">
+      <span>
+        <span class="row-title">Keep a copy</span>
+        <span class="row-note">Show our own copy, which works offline and stays if the site removes it. Off: follow the site's link (the copy is still used when the link does not load).</span>
+      </span>
+      <input type="checkbox" bind:checked={$keepWebCopy} />
+    </label>
   </div>
 
   <!-- The markdown lab (src/lab), asked 2026-11-27: only in staging and dev
