@@ -27,6 +27,27 @@ each off in the commit that lands it.
    when it opened (1024px or less: the tall one), unlike every other mode;
    a tablet held sideways showed the tall picture, or none, on the Canvas
    only. The likeliest cause of the tablet's own background.
+## A picture block lost its picture -- first, before any release (2026-12-19)
+
+Sora, after staging b3-b5 on the phone: "an image I had in the image block
+of the folder I sent you seemed to have been lost, because it shows to add an
+image at that block. So no full release, and next thing we'll do is look into
+that and fix it." The folder is the one exported as A_Home.json (personal:
+read locally only). In that export, made on the older staging build, the
+block held its picture inside the folder (data:). **Full release on hold
+until this is understood and fixed.**
+
+Where the picture may still be: the folder's kept copies (snapshots, Settings
+> Advanced > Replaced copies), the cloud's attachments for that folder, the
+export itself, and the device's picture store if not yet cleaned up. The
+clean-up (pictureCleanup.js) deletes stored pictures nothing uses after 24
+hours, 90 s after each start -- so opening the app again can remove what is
+left on the device.
+
+Suspects to check, in order: the picture-block-by-reference pass (801fc9b),
+the cloud picture copies (587d7a2, 0c8e5fc), the web picture `copy` on
+picture blocks (117c2b1), the clean-up's in-use list (keysInUse).
+
 ## Sora's notes on staging 0.8.703-b1, 2026-12-19
 
 3. **Newcomer pages, later** ("when we have nothing else to do or when I
