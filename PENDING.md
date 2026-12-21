@@ -91,6 +91,23 @@ To confirm before the full release: a staging build on the phone and the PC
 for a day of ordinary use -- and the next time anything goes missing, the
 sync log has the morning in it.
 
+## The Bin, the same on every device without downloading it (asked 2026-12-21)
+
+Sora: "if in the bin the folders are in the cloud still, then we can sync at
+least the info of the folders in the bin on accounts, so that on any device
+you could restore or continue deleting from the bin. The folders won't sync
+in a device ... just to show in the bin. They do that only when you restore,
+so that it doesn't create more use of bandwidth when they are not being
+restored."
+
+Today (cloudBin.js, 'fetch-into-bin'): a folder binned on one device is
+marked binnedAt in the cloud's index, and every other device downloads the
+whole folder into its own Bin. Wanted: the Bin lists what the cloud's index
+says is binned (name, when, how many blocks) on every device; a folder's
+contents are fetched only on Restore; Delete for ever works from any device
+without fetching it. Fits the sync redesign (each folder/block its own
+record) -- design it there, or on its own first if it is wanted sooner.
+
 ## The sync, redesigned -- next big piece (decided 2026-12-19)
 
 Sora: "I feel like there's a lot of freaking rules for our sync; wouldn't the
@@ -1101,7 +1118,7 @@ list below with what was observed.
 | next | **Pictures from the web, link and copy** (2026-12-19, docs/superpowers/specs/2026-12-19-web-pictures-design.md): open the folder with the six Pinterest pictures on the phone (or the PC app) with wifi: each gets our copy beside its link -- Settings > Advanced > Pictures from the web > Keep a copy, on by default, shows the copy; off shows the site's link, and the copy when the link fails. Then offline after a restart: all six show. Paste a picture from Pinterest into a note, and make a picture block from a web picture: the same. The website copies nothing itself (the page may not fetch from Pinterest); a device with the app does, and the copy syncs. |
 | staging 0.8.703-b1 (APK, 2026-12-19) | Installed on Sora's phone (Arial Staging). Carries every "next" row below: scrollbars, task selection, rename keyboard, Enter in tasks, Canvas room, calendar, update line (staging shows none), background crop, newcomer pages, pictures kept on the device. |
 | next | **Pictures kept on the device, offline** (2026-12-19): on the phone, with wifi, open the app and wait a minute (the pass runs after the first sync check once the app opens, then after a sync check that brought a folder in or had a picture fail); then close it, turn wifi off and open it: every picture block, picture in a note and background shows. A picture added on the other device shows offline too once this device has been online for a moment. Sync log: "pictures from the cloud kept on this device". |
-| next | **Newcomer pages** (2026-12-19, design in docs/superpowers/specs/2026-12-19-newcomer-pages-design.md): on a fresh device (no folders) the starting folder opens with the pages over it -- check they stay open on the phone and the PC (they close if the mode changes during the start). Next / Skip / Done bottom right; changing mode closes them, Settings opens over them; Settings > Newcomer pages reopens from page 1. The starting folder now has a short note instead of the long guide. The calendar stays in the starting folder (Sora, 2026-12-19: "your move was the right one"). |
+| next | **Newcomer pages** (2026-12-19, design in docs/superpowers/specs/2026-12-19-newcomer-pages-design.md): on a fresh device (no folders) the starting folder opens with the pages over it -- check they stay open on the phone and the PC (they close if the mode changes during the start). **Seen 2026-12-21 on a fresh browser start: they opened by themselves and stayed.** Next / Skip / Done bottom right; changing mode closes them, Settings opens over them; Settings > Newcomer pages reopens from page 1. The starting folder now has a short note instead of the long guide. The calendar stays in the starting folder (Sora, 2026-12-19: "your move was the right one"). |
 | next | **Cropping a background** (2026-12-17): Bg panel > Crop opens the same crop editor as pictures; Crop keeps that part, filling the screen (or whole, with Contain); Reset then Crop is the whole picture again. The wide and the tall picture keep a crop each, and it syncs: crop on the PC, open the folder on another device held the same way. A new picture starts uncropped. Single Note's search page still shows folders' backgrounds uncropped. |
 | next full release | **Update in Settings** (2026-12-19): the first line of Settings says "Austavia 0.8.70x" and "Up to date". Once the release after the one that brings this is live (GitHub release first, then the site), an older install says "0.8.70y is out" with Download (the APK on the phone, the .deb on Linux, the setup .exe on Windows, in the system browser) or Load (the site). Staging never offers one. The site's new headers (firebase.json: version.json and index.html not cached) go out with that deploy. |
 | next | **Calendar** (2026-12-17): Ctrl+wheel or a pinch makes an hour up to 360px tall (was 200), kept on the device, and it still opens around now. A block's top and bottom edges are 10px to take hold of (were 6px). Press under a block that ends within 15 minutes above: the new block starts where it ends; further down, it starts a little above the finger (10 minutes up, to the quarter hour). |
