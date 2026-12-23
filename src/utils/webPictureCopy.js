@@ -10,8 +10,9 @@
  * link until a device with an app copies it, and the copy syncs from there.
  */
 import { storePicture } from './pictureStore.js';
+// Either desktop app fetches it, by the same command (utils/desktopShell.js).
+import { isDesktopApp, invokeDesktop } from './desktopShell.js';
 
-const inTauri = () => typeof window !== 'undefined' && Boolean(window.__TAURI_INTERNALS__ || window.__TAURI__);
 const onAndroid = () => typeof window !== 'undefined' && window.Capacitor?.getPlatform?.() === 'android';
 
 // What kind of picture, from its first bytes, for the ones that come back
@@ -27,9 +28,8 @@ function sniffed(bytes) {
 
 /** A picture from a website, fetched by the app (past the site's refusal to the page): a Blob, or null. */
 export async function fetchWebPictureBlob(url) {
-  if (inTauri()) {
-    const { invoke } = await import('@tauri-apps/api/core');
-    const bytes = await invoke('fetch_web_picture', { url });
+  if (isDesktopApp()) {
+    const bytes = await invokeDesktop('fetch_web_picture', { url });
     const buffer = bytes instanceof ArrayBuffer ? bytes : new Uint8Array(bytes).buffer;
     return new Blob([buffer], { type: sniffed(buffer) });
   }

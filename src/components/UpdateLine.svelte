@@ -9,6 +9,7 @@
   import { onMount } from 'svelte';
   import { fetchLatest, updatePlatform, updateAction } from '../utils/appUpdate.js';
   import { openUpdateLink } from '../utils/externalLinks.js';
+  import { isDesktopApp } from '../utils/desktopShell.js';
 
   export let channel = 'production';
   export let label = '';
@@ -18,7 +19,7 @@
   const current = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
   const platform = updatePlatform({
     capacitor: typeof window !== 'undefined' ? window.Capacitor?.getPlatform?.() || '' : '',
-    isTauri: typeof window !== 'undefined' && Boolean(window.__TAURI_INTERNALS__ || window.__TAURI__),
+    isDesktop: isDesktopApp(),
     userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : ''
   });
   const action = updateAction(platform);

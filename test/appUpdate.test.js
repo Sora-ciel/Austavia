@@ -28,8 +28,8 @@ test('a version this build cannot read is not offered', () => {
 
 test('the phone gets the APK, the Linux app the .deb, the Windows app the setup', () => {
   assert.equal(updatePlatform({ capacitor: 'android' }), 'android');
-  assert.equal(updatePlatform({ isTauri: true, userAgent: 'Mozilla/5.0 (X11; Linux x86_64)' }), 'linux');
-  assert.equal(updatePlatform({ isTauri: true, userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }), 'windows');
+  assert.equal(updatePlatform({ isDesktop: true, userAgent: 'Mozilla/5.0 (X11; Linux x86_64)' }), 'linux');
+  assert.equal(updatePlatform({ isDesktop: true, userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }), 'windows');
   assert.equal(updatePlatform({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64)' }), 'web');
 
   const base = 'https://github.com/Sora-ciel/Austavia/releases/latest/download/';
@@ -57,4 +57,10 @@ test('the desktop app opens only Austavia\'s own release files in the browser', 
   assert.equal(isUpdateDownloadUrl('https://github.com/someone/else/releases/latest/download/x.deb'), false);
   assert.equal(isUpdateDownloadUrl('http://github.com/Sora-ciel/Austavia/releases/latest/download/x.deb'), false);
   assert.equal(isUpdateDownloadUrl('https://github.com.evil.example/Sora-ciel/Austavia/releases/'), false);
+});
+
+// 2026-12-23: the Linux app on Electron is still installed from the .deb.
+test('the Linux app on Electron is offered the .deb', () => {
+  const ELECTRON_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Electron/38.0.0 Safari/537.36';
+  assert.equal(updatePlatform({ isDesktop: true, userAgent: ELECTRON_UA }), 'linux');
 });

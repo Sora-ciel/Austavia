@@ -41,9 +41,9 @@ export const SIGN_IN_EVENT = 'sign-in-window';
  * - `window`: the Linux and macOS desktop app, in a sign-in window of its own.
  * - `popup`: everything else — a browser tab, and the Windows desktop app.
  */
-export function signInMethod({ isCapacitorNative = false, isTauri = false, userAgent = '' } = {}) {
+export function signInMethod({ isCapacitorNative = false, isDesktop = false, userAgent = '' } = {}) {
   if (isCapacitorNative) return 'native';
-  if (isTauri && !/Windows/i.test(userAgent)) return 'window';
+  if (isDesktop && !/Windows/i.test(userAgent)) return 'window';
   return 'popup';
 }
 

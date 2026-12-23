@@ -27,15 +27,15 @@ function token(payload) {
 }
 
 test('the Linux desktop app signs in in a window of its own, not a browser', () => {
-  assert.equal(signInMethod({ isTauri: true, userAgent: LINUX_UA }), 'window');
+  assert.equal(signInMethod({ isDesktop: true, userAgent: LINUX_UA }), 'window');
 });
 
 test('the macOS desktop app does too', () => {
-  assert.equal(signInMethod({ isTauri: true, userAgent: MAC_UA }), 'window');
+  assert.equal(signInMethod({ isDesktop: true, userAgent: MAC_UA }), 'window');
 });
 
 test('the Windows desktop app keeps the popup it has always used', () => {
-  assert.equal(signInMethod({ isTauri: true, userAgent: WINDOWS_UA }), 'popup');
+  assert.equal(signInMethod({ isDesktop: true, userAgent: WINDOWS_UA }), 'popup');
 });
 
 test('a browser tab uses the popup, and the phone its own picker', () => {
@@ -113,4 +113,12 @@ test('the Linux app starts Firebase without the popup helper its sign-in waited 
 test('everywhere that signs in with a popup or the phone picker keeps the standard setup', () => {
   assert.equal(authSetup('popup'), 'standard');
   assert.equal(authSetup('native'), 'standard');
+});
+
+// 2026-12-23: the Linux app moves to Electron (utils/desktopShell.js). Its
+// page is served from app://, where Firebase runs no popup either, so it
+// signs in in a window of its own like the Tauri app did.
+test('the Linux app on Electron signs in in a window of its own', () => {
+  const ELECTRON_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Austavia/0.8.703 Chrome/140.0.0.0 Electron/38.0.0 Safari/537.36';
+  assert.equal(signInMethod({ isDesktop: true, userAgent: ELECTRON_UA }), 'window');
 });

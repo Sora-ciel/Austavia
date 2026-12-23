@@ -15,7 +15,7 @@ test('on the desktop app the checkout opens in the system browser', async () => 
   let prevented = false;
   const event = { preventDefault: () => { prevented = true; } };
   const opened = await openPaymentLink(event, CHECKOUT, {
-    isTauri: true,
+    isDesktop: true,
     invoke: async (command, args) => calls.push({ command, args })
   });
   assert.equal(opened, true);
@@ -26,12 +26,12 @@ test('on the desktop app the checkout opens in the system browser', async () => 
 test('on the web and the phone the link is left to do what it already does', async () => {
   let prevented = false;
   const opened = await openPaymentLink({ preventDefault: () => { prevented = true; } }, CHECKOUT, {
-    isTauri: false,
+    isDesktop: false,
     invoke: async () => { throw new Error('must not be called'); }
   });
   assert.equal(opened, false);
   assert.equal(prevented, false);
-  assert.equal(opensInSystemBrowser({ isTauri: false }), false);
+  assert.equal(opensInSystemBrowser({ isDesktop: false }), false);
 });
 
 test('Polar checkout and portal pages are let through', () => {
@@ -53,7 +53,7 @@ test('nothing else can be opened through it', () => {
 test('a link that is not Polar\'s is not opened, and not followed inside the app either', async () => {
   let prevented = false;
   const opened = await openPaymentLink({ preventDefault: () => { prevented = true; } }, 'https://example.com', {
-    isTauri: true,
+    isDesktop: true,
     invoke: async () => { throw new Error('must not be called'); }
   });
   assert.equal(opened, false);

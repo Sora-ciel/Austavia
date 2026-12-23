@@ -54,10 +54,10 @@ export function isNewer(current, latest) {
 }
 
 /** What this is installed as: 'android', 'linux', 'windows' or 'web'. */
-export function updatePlatform({ capacitor = '', isTauri = false, userAgent = '' } = {}) {
+export function updatePlatform({ capacitor = '', isDesktop = false, userAgent = '' } = {}) {
   if (capacitor === 'android') return 'android';
-  if (isTauri && /Windows/i.test(userAgent)) return 'windows';
-  if (isTauri && /Linux/i.test(userAgent) && !/Android/i.test(userAgent)) return 'linux';
+  if (isDesktop && /Windows/i.test(userAgent)) return 'windows';
+  if (isDesktop && /Linux/i.test(userAgent) && !/Android/i.test(userAgent)) return 'linux';
   return 'web';
 }
 

@@ -1,4 +1,5 @@
 <script>
+  import { isDesktopApp } from '../utils/desktopShell.js';
   import { savePicture, announceSaved } from '../utils/savePicture.js';
   import { pictureUrl, pictureUrls } from '../utils/pictureStore.js';
   import { onMount, onDestroy, createEventDispatcher } from 'svelte';
@@ -311,7 +312,7 @@
       // cropped" saved nothing on Linux (2026-11-11): the Linux app's web
       // engine says it can share a file, then shares it nowhere, so the
       // browser's share below swallowed it.
-      const inDesktopApp = typeof window !== 'undefined' && !!(window.__TAURI_INTERNALS__ || window.__TAURI__);
+      const inDesktopApp = isDesktopApp();
       if (inDesktopApp || isNativeAndroid()) {
         // Into Downloads, as a screenshot and Save image are (2026-12-19).
         announceSaved(await deliverFile(blob, name, { title: name, toDownloads: true }));

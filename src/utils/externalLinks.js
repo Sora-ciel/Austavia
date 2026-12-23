@@ -21,8 +21,8 @@
  */
 
 /** Whether links that leave the app should be handed to the system browser. */
-export function opensInSystemBrowser({ isTauri = false } = {}) {
-  return isTauri;
+export function opensInSystemBrowser({ isDesktop = false } = {}) {
+  return isDesktop;
 }
 
 /** Polar's checkout and customer portal, and nothing else. */
@@ -38,22 +38,17 @@ export function isAllowedExternalUrl(url) {
   return host === 'polar.sh' || host.endsWith('.polar.sh');
 }
 
-function currentlyTauri() {
-  return typeof window !== 'undefined' && !!(window.__TAURI_INTERNALS__ || window.__TAURI__);
-}
-
-async function invokeTauri(command, args) {
-  const { invoke } = await import('@tauri-apps/api/core');
-  return invoke(command, args);
-}
+// Either desktop app, Tauri or Electron (utils/desktopShell.js): both open
+// the link with `open_in_browser`, and both check it again.
+import { isDesktopApp, invokeDesktop } from './desktopShell.js';
 
 /**
  * Click handler for a payment link. Leaves the click alone where the link
  * already does the right thing; on the desktop app opens it in the browser.
- * `isTauri` and `invoke` are only passed by tests.
+ * `isDesktop` and `invoke` are only passed by tests.
  */
-export async function openPaymentLink(event, url, { isTauri = currentlyTauri(), invoke = invokeTauri } = {}) {
-  if (!opensInSystemBrowser({ isTauri })) return false;
+export async function openPaymentLink(event, url, { isDesktop = isDesktopApp(), invoke = invokeDesktop } = {}) {
+  if (!opensInSystemBrowser({ isDesktop })) return false;
   event?.preventDefault?.();
   if (!isAllowedExternalUrl(url)) return false;
   await invoke('open_in_browser', { url });
@@ -66,8 +61,8 @@ export async function openPaymentLink(event, url, { isTauri = currentlyTauri(), 
  * downloads it; elsewhere the link already does that. Only Austavia's own
  * release files are let through, here and again in src-tauri.
  */
-export async function openUpdateLink(event, url, { isTauri = currentlyTauri(), invoke = invokeTauri } = {}) {
-  if (!opensInSystemBrowser({ isTauri })) return false;
+export async function openUpdateLink(event, url, { isDesktop = isDesktopApp(), invoke = invokeDesktop } = {}) {
+  if (!opensInSystemBrowser({ isDesktop })) return false;
   event?.preventDefault?.();
   const { isUpdateDownloadUrl } = await import('./appUpdate.js');
   if (!isUpdateDownloadUrl(url)) return false;

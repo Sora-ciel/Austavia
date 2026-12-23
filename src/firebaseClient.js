@@ -1,6 +1,7 @@
 import { pictureRefsIn, PICTURE_REF_PREFIX } from './utils/pictureRefs.js';
 import { pictureDataUrl } from './utils/pictureStore.js';
 import { Capacitor } from '@capacitor/core';
+import { isDesktopApp, invokeDesktop, listenDesktop } from './utils/desktopShell.js';
 import { hasMissing, filledFromCloud } from './utils/missingFields.js';
 import { firebaseConfig, firebaseSyncNamespace, googleWebClientId } from '../firebase.ts';
 // The rules for what may be synced live apart from the code that does the
@@ -452,7 +453,7 @@ export function onAuthStateChange(callback) {
 function currentSignInMethod() {
   return signInMethod({
     isCapacitorNative: Capacitor.isNativePlatform(),
-    isTauri: typeof window !== 'undefined' && !!(window.__TAURI_INTERNALS__ || window.__TAURI__),
+    isDesktop: isDesktopApp(),
     userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : ''
   });
 }
@@ -462,10 +463,6 @@ function currentSignInMethod() {
 let pendingWindowSignIn = null;
 
 async function signInWithGoogleInWindow(ctx, again = false) {
-  const [{ invoke }, { listen }] = await Promise.all([
-    import('@tauri-apps/api/core'),
-    import('@tauri-apps/api/event')
-  ]);
   const state = randomCode();
   const nonce = randomCode();
   const { url, redirect } = signInRequest({
@@ -482,8 +479,8 @@ async function signInWithGoogleInWindow(ctx, again = false) {
   let settle;
   const answer = new Promise((resolve, reject) => { settle = { resolve, reject }; });
   let superseded = false;
-  const unlisten = await listen(SIGN_IN_EVENT, (event) => {
-    const payload = event.payload || {};
+  const unlisten = await listenDesktop(SIGN_IN_EVENT, (answer) => {
+    const payload = answer || {};
     if (payload.cancelled) settle.reject(new Error('The sign-in window was closed.'));
     else settle.resolve(payload.url);
   });
@@ -491,7 +488,7 @@ async function signInWithGoogleInWindow(ctx, again = false) {
   pendingWindowSignIn = mine;
 
   try {
-    await invoke('open_sign_in_window', { url, redirect });
+    await invokeDesktop('open_sign_in_window', { url, redirect });
     const address = await answer;
     const idToken = readSignInAnswer(address, { state, nonce });
     const credential = ctx.authApi.GoogleAuthProvider.credential(idToken);

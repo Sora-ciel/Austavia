@@ -1,5 +1,6 @@
 <script>
   import { followTouch } from './utils/touchFollow.js';
+  import { desktopShell, isDesktopApp } from './utils/desktopShell.js';
   import { onMount, onDestroy, tick, setContext } from 'svelte';
   import { writable, get } from 'svelte/store';
   import { foldersWithNests } from './utils/nestedExport.js';
@@ -1845,7 +1846,7 @@
   let audioReleaseTimer = null;
   function releaseAudioSoon() {
     clearTimeout(audioReleaseTimer);
-    const desktopApp = typeof window !== 'undefined' && !!(window.__TAURI_INTERNALS__ || window.__TAURI__);
+    const desktopApp = isDesktopApp();
     if (!releasesWhenPaused({ desktopApp, androidApp: onAndroidApp() })) return;
     audioReleaseTimer = setTimeout(() => {
       if (!audioEl || !audioEl.paused || !nowPlayingUrl || audioReleased) return;
@@ -2314,10 +2315,11 @@
   }
 
   async function collectDiagnostics() {
+    const shell = desktopShell();
     const platform = typeof window === 'undefined'
       ? 'unknown'
-      : window.__TAURI_INTERNALS__ || window.__TAURI__
-        ? 'desktop'
+      : shell
+        ? `desktop (${shell})`
         : window.Capacitor?.isNativePlatform?.()
           ? 'android'
           : 'web';
@@ -3852,8 +3854,7 @@
   // Only the desktop shell needs this: a real browser already has its own F11,
   // and hijacking it there would swap familiar behaviour for a worse copy.
   function isDesktopShell() {
-    return typeof window !== 'undefined'
-      && !!(window.__TAURI_INTERNALS__ || window.__TAURI__);
+    return isDesktopApp();
   }
 
   function handleFullscreenShortcut(event) {
@@ -5404,9 +5405,10 @@
   const noteDragStarted = () => { dragStartedHere = true; };
   const noteDragEnded = () => { dragStartedHere = false; };
 
-  // Only the desktop app sends it, and only on Linux (src-tauri/src/file_drops.rs).
+  // Only the Tauri app sends it, and only on Linux, where WebKitGTK hands over
+  // paths (src-tauri/src/file_drops.rs). Electron hands the page the files.
   async function listenForFilesDroppedByPath() {
-    if (typeof window === 'undefined' || !(window.__TAURI_INTERNALS__ || window.__TAURI__)) return;
+    if (desktopShell() !== 'tauri') return;
     try {
       const { listen } = await import('@tauri-apps/api/event');
       await listen('files-dropped', (event) => takeFilesDroppedByPath(event.payload));
@@ -6127,7 +6129,7 @@
   /** This device's version of a folder in conflict, saved as a folder of its own. Returns its name. */
   async function saveConflictCopy(fileName, localPayload) {
     const copyName = conflictCopyName(fileName, await listSavedBlocks(), {
-      kind: deviceKind({ nativeAndroid: onAndroidApp(), desktopApp: typeof window !== 'undefined' && !!(window.__TAURI_INTERNALS__ || window.__TAURI__) }),
+      kind: deviceKind({ nativeAndroid: onAndroidApp(), desktopApp: isDesktopApp() }),
       at: new Date()
     });
     // A picture that cannot be fetched keeps its link, as this device's
