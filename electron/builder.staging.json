@@ -1,0 +1,31 @@
+{
+  "appId": "com.sora.austavia.staging.chromium",
+  "productName": "Arial Staging Chromium",
+  "extraMetadata": {
+    "name": "arial-staging-chromium",
+    "productName": "Arial Staging Chromium"
+  },
+  "directories": {
+    "output": "out-staging"
+  },
+  "files": [
+    "main.cjs",
+    "preload.cjs",
+    "rules.cjs",
+    "icon.png",
+    "dist/**/*"
+  ],
+  "linux": {
+    "target": [
+      "deb"
+    ],
+    "executableName": "arial-staging-chromium",
+    "icon": "icon.png",
+    "category": "Office",
+    "synopsis": "Austavia, staging, in Chromium",
+    "maintainer": "Austavia <support@austavia.com>"
+  },
+  "deb": {
+    "packageName": "arial-staging-chromium"
+  }
+}
