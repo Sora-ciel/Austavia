@@ -167,6 +167,7 @@
   // a list now: 'main' is what it has always shown, 'advanced' replaces it with
   // the settings that are set once and lived with.
   let settingsPage = 'main';
+  const PAGE_TITLES = { account: 'Account', themes: 'Themes', help: 'Help', advanced: 'Advanced settings' };
   $: currentTheme = themes.find(theme => theme.id === selectedThemeId) || null;
   let hasMounted = false;
   let resizeHandler;
@@ -271,12 +272,10 @@
     }
   });
 
+  // Settings stays open, as it does for a theme: the folder is seen opening
+  // beside it, and the next one is a tap away (asked 2026-12-23).
   function handleSelect(name) {
     load(name);
-    // Auto-close dropdown only on mobile
-    if (!pc) {
-      isOpen = false;
-    }
   }
 
   function handleCreateNewFile() {
@@ -344,8 +343,15 @@
     box-sizing: border-box;
   }
 
+  /* A column: a page's head, then what scrolls (.controls-scroll). */
   .right-controls details[open] .dropdown-content {
-    display: block;
+    display: flex;
+    flex-direction: column;
+  }
+  .set-page-head {
+    flex: none;
+    padding: 10px 10px 6px;
+    border-bottom: 1px solid color-mix(in srgb, var(--right-text-color, #fff) 14%, transparent);
   }
 
   .right-controls details {
@@ -372,7 +378,8 @@
   }
 
   .controls-scroll {
-    height: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
     padding: 16px;
     overflow-y: auto;
     display: flex;
@@ -412,7 +419,10 @@
        scroll. A wider screen keeps the narrow panel. */
     width: min(calc(100vw - 16px), 360px);
     max-width: calc(100vw - 16px);
-    max-height: calc(100dvh - var(--controls-height, 56px) - 16px);
+    /* Short of the screen's far edge by more than the margin: Back, at the
+       top of a page, out of the way of the phone's own top edge (asked
+       2026-12-23: "should start a bit lower"). */
+    max-height: calc(100dvh - var(--controls-height, 56px) - 64px);
     background: var(--app-popup-bg, var(--right-panel-bg, #222222));
     /* What this pop-up sits on, for what is drawn inside it -- a checkbox's
        tick, a slider's groove. The panel's own colour is clear on a
@@ -421,7 +431,7 @@
     border: 1px solid var(--right-border-color, #444444);
     border-radius: 12px;
     padding: 0;
-    overflow-y: auto;
+    overflow: hidden;
     z-index: 1002;
     box-shadow: -2px 0 10px rgba(0,0,0,0.4);
   }
@@ -533,10 +543,12 @@
     margin-left: -4px;
   }
   /* The theme in use, as the Themes page draws it. */
+  /* The theme in use, as the Themes page draws it, and always the same
+     width -- a short name made a stub of a card (Veil, 2026-12-23). */
   .set-sample {
     margin-left: auto;
-    min-width: 0;
-    max-width: 60%;
+    flex: none;
+    width: 128px;
     padding: 4px 0;
   }
   .set-row:hover,
@@ -851,6 +863,14 @@
     <summary><ControlIcon name="settings" /><span class="summary-label">Settings</span></summary>
 
     <div class="dropdown-content" data-popup class:narrow={settingsPage === 'themes'} class:fit={settingsPage === 'main'}>
+      <!-- A page's Back and name stay put while the page scrolls under them
+           (asked 2026-12-23: "that button to leave should always stay
+           visible ... themes will scroll below it and not with it"). -->
+      {#if settingsPage !== 'main'}
+        <div class="set-page-head">
+          <SettingsPageHead title={PAGE_TITLES[settingsPage] || ''} on:back={() => (settingsPage = 'main')} />
+        </div>
+      {/if}
       <div class="controls-scroll">
       {#if settingsPage === 'advanced'}
         <AdvancedSettingsPage
@@ -861,11 +881,9 @@
           on:typeScaleChange
           on:restoreSnapshot
           on:forgetSnapshot
-          on:back={() => (settingsPage = 'main')}
         />
       {:else if settingsPage === 'account'}
         <!-- Account: what the Cloud section held, used rarely (2026-12-23). -->
-        <SettingsPageHead title="Account" on:back={() => (settingsPage = 'main')} />
         <section class="set-section">
           {#if firebaseReady}
             {#if authUser}
@@ -995,7 +1013,6 @@
           {/if}
         </section>
       {:else if settingsPage === 'themes'}
-        <SettingsPageHead title="Themes" on:back={() => (settingsPage = 'main')} />
         <StylePresetPage
           {themes}
           {selectedThemeId}
@@ -1004,7 +1021,6 @@
           on:create={openAdvancedCssPage}
         />
       {:else if settingsPage === 'help'}
-        <SettingsPageHead title="Help" on:back={() => (settingsPage = 'main')} />
         <section class="set-section">
           <button class="set-row" type="button" title="The guide to Austavia, page by page" on:click={() => { openNewcomerPages(); if (!pc) isOpen = false; }}>Newcomer pages</button>
           <button class="set-row" type="button" title="A planner for study or work, ready to use" on:click={() => { openStarterFolder('planner'); if (!pc) isOpen = false; }}>Study &amp; work planner</button>
@@ -1080,7 +1096,7 @@
               title="Recolor this folder's blocks to match the theme. Syncs with the folder."
               aria-pressed={blocksFollowTheme}
               on:click={() => dispatch('toggleBlocksFollowTheme')}
-            >This folder</button>
+            >Folder</button>
             <button
               class="set-chip"
               class:on={blocksFollowThemeAll}
@@ -1088,7 +1104,7 @@
               title="Apply to every folder on this device. Overrides the per-folder switch."
               aria-pressed={blocksFollowThemeAll}
               on:click={() => dispatch('toggleBlocksFollowThemeAll')}
-            >All folders</button>
+            >All</button>
           </div>
         </section>
 

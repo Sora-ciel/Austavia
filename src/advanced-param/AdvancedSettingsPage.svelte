@@ -23,7 +23,6 @@
    * this one instead of only the one that is here.
    */
   import { createEventDispatcher } from 'svelte';
-  import SettingsPageHead from '../components/SettingsPageHead.svelte';
   import { keepWebCopy } from '../utils/webPictureSetting.js';
   import {
     DEFAULT_SCALES,
@@ -106,7 +105,6 @@
 <svelte:window bind:innerWidth={viewportWidth} />
 
 <div class="advanced-page">
-  <SettingsPageHead title="Advanced settings" on:back={() => dispatch('back')} />
 
   <div class="tab-section adv-card">
     <h4>Controls</h4>
