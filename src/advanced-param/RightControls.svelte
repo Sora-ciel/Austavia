@@ -157,6 +157,7 @@
     return new Date(at).toLocaleTimeString();
   }
   import StylePresetPage from "./StylePresetPage.svelte";
+  import ThemeSample from "./ThemeSample.svelte";
 
   const dispatch = createEventDispatcher();
 
@@ -166,7 +167,7 @@
   // a list now: 'main' is what it has always shown, 'advanced' replaces it with
   // the settings that are set once and lived with.
   let settingsPage = 'main';
-  $: currentThemeName = themes.find(theme => theme.id === selectedThemeId)?.name || '';
+  $: currentTheme = themes.find(theme => theme.id === selectedThemeId) || null;
   let hasMounted = false;
   let resizeHandler;
   let outsideClickHandler;
@@ -437,6 +438,14 @@
     .dropdown-content.narrow {
       width: min(46vw, 360px);
     }
+    /* The first page, as narrow as its longest line allows and no narrower
+       (asked 2026-12-23: "remove the width you can ... without adding
+       lines"). A long folder name is cut short rather than widening it past
+       the usual width. */
+    .dropdown-content.fit {
+      width: fit-content;
+      max-width: min(calc(100vw - 16px), 360px);
+    }
     .dropdown-content.narrow .controls-scroll {
       padding: 8px;
     }
@@ -523,12 +532,12 @@
     font-size: 1.1rem;
     margin-left: -4px;
   }
-  .set-value {
+  /* The theme in use, as the Themes page draws it. */
+  .set-sample {
     margin-left: auto;
-    opacity: 0.65;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    min-width: 0;
+    max-width: 60%;
+    padding: 4px 0;
   }
   .set-row:hover,
   .set-folder:hover,
@@ -841,7 +850,7 @@
   <details bind:open={isOpen}>
     <summary><ControlIcon name="settings" /><span class="summary-label">Settings</span></summary>
 
-    <div class="dropdown-content" class:narrow={settingsPage === 'themes'}>
+    <div class="dropdown-content" class:narrow={settingsPage === 'themes'} class:fit={settingsPage === 'main'}>
       <div class="controls-scroll">
       {#if settingsPage === 'advanced'}
         <AdvancedSettingsPage
@@ -1058,7 +1067,9 @@
                here, Settings scrolled sideways or got long (2026-12-23). -->
           <button class="set-row set-theme" type="button" on:click={() => (settingsPage = 'themes')}>
             <span>Theme</span>
-            <span class="set-value">{currentThemeName}</span>
+            {#if currentTheme}
+              <span class="set-sample"><ThemeSample theme={currentTheme} compact /></span>
+            {/if}
           </button>
           <div class="set-inline">
             <span>Blocks match theme</span>
