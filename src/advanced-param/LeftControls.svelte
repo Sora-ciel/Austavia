@@ -1098,8 +1098,9 @@ onMount(() => {
 
     /* The phone Menu (utils/phoneMenu.js). Everything takes the panel's own
        button text, tinted for what stands out -- no colour of its own. */
+    /* Not the whole width (asked 2026-12-23): four tiles still fit. */
     .left-controls:has(.pm-tiles) {
-      width: min(calc(100vw - 16px), 360px);
+      width: min(calc(100vw - 16px), 288px);
       box-sizing: border-box;
       gap: 8px;
     }
