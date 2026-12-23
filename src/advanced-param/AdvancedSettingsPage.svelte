@@ -23,6 +23,7 @@
    * this one instead of only the one that is here.
    */
   import { createEventDispatcher } from 'svelte';
+  import SettingsPageHead from '../components/SettingsPageHead.svelte';
   import { keepWebCopy } from '../utils/webPictureSetting.js';
   import {
     DEFAULT_SCALES,
@@ -105,10 +106,7 @@
 <svelte:window bind:innerWidth={viewportWidth} />
 
 <div class="advanced-page">
-  <header class="adv-head">
-    <button class="back-btn" type="button" on:click={() => dispatch('back')} aria-label="Back to Settings">‹</button>
-    <h3>Advanced settings</h3>
-  </header>
+  <SettingsPageHead title="Advanced settings" on:back={() => dispatch('back')} />
 
   <div class="tab-section adv-card">
     <h4>Controls</h4>
@@ -156,10 +154,7 @@
   <div class="tab-section adv-card">
     <h4>Text size</h4>
     <p class="advanced-note">
-      The size of the writing, in every mode at once. 100% is the size each kind
-      of screen is meant to be read at, so it is the same starting point on
-      both. Which of the two is in use follows the width of the window, so
-      narrowing this one shows you the phone's.
+      The writing in every mode. The one in use here is marked.
     </p>
 
     <!-- The size goes in when the slider is let go, or when a typed size is
@@ -272,26 +267,12 @@
 </div>
 
 <style>
-  /* Each group a card, its name a small heading above what it holds. */
-  .adv-head {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .adv-head h3 {
-    margin: 0;
-    font-size: 1rem;
-  }
-
+  /* Plain sections, a small heading over each, as on the Settings page
+     itself (asked 2026-12-23: less to scroll, no frames that hold nothing). */
   .adv-card {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 12px;
-    border-radius: 12px;
-    border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
-    background: color-mix(in srgb, currentColor 5%, transparent);
+    gap: 4px;
   }
 
   .adv-card h4 {
@@ -300,19 +281,22 @@
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    opacity: 0.7;
+    opacity: 0.65;
   }
 
-  /* A setting that opens a page of its own: the whole row, a chevron at the end. */
+  /* A row: the whole width, ~40px, a chevron where it opens a page. */
   .settings-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
     width: 100%;
-    padding: 8px 10px;
-    border-radius: 10px;
-    border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+    min-height: 40px;
+    padding: 6px 8px;
+    margin: 0 -8px;
+    box-sizing: content-box;
+    border-radius: 8px;
+    border: 0;
     background: transparent;
     color: inherit;
     font: inherit;
@@ -344,24 +328,7 @@
   .advanced-page {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-  }
-
-  .back-btn {
-    width: 30px;
-    height: 30px;
-    padding: 0;
-    border-radius: 8px;
-    border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    font-size: 1.2rem;
-    line-height: 1;
-    cursor: pointer;
-  }
-  .back-btn:hover {
-    opacity: 1;
+    gap: 14px;
   }
 
   .advanced-note {
