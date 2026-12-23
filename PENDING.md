@@ -27,6 +27,19 @@ each off in the commit that lands it.
    when it opened (1024px or less: the tall one), unlike every other mode;
    a tablet held sideways showed the tall picture, or none, on the Canvas
    only. The likeliest cause of the tablet's own background.
+## Settings, redesigned (asked 2026-12-23)
+
+Sora: "let's restyle the settings so that they are better designed, so that
+they don't feel as clunky, especially for phone. So we are aiming for less to
+scroll, icons that will follow the colour changes, and especially advanced
+settings." Design with Sora first (what goes where, how it looks), then build.
+
+**Text size:** "being able to write the size you are aiming for, and that the
+size only changes when you get off of the scroll [slider] -- or else it kind
+of lags, because after going bigger it sees that your thumb or mouse is
+somewhere other and it resizes to that size again." The panel itself grows
+with the text, so the slider moves under the finger while it is dragged.
+
 ## The Bin, the same on every device without downloading it (asked 2026-12-21)
 
 Sora: "if in the bin the folders are in the cloud still, then we can sync at
