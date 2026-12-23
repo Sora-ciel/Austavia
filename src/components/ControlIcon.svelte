@@ -87,6 +87,35 @@
     <circle cx="12" cy="13.5" r="3.5" />
   {:else if name === 'folder'}
     <path d="M3 6h6l2 2.5h10V19H3z" />
+  <!-- The kinds of block, for the phone Menu's Add tiles (utils/phoneMenu.js). -->
+  {:else if name === 'block-text'}
+    <path d="M5 6h14M5 11h14M5 16h9" />
+  {:else if name === 'block-image'}
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <circle cx="9" cy="10" r="1.6" />
+    <path d="M21 16l-5-5-9 8" />
+  {:else if name === 'block-task'}
+    <path d="M4 7l2 2 3-3M4 15l2 2 3-3M12 8h8M12 16h8" />
+  {:else if name === 'block-calendar'}
+    <rect x="3" y="5" width="18" height="16" rx="2" />
+    <path d="M3 10h18M8 3v4M16 3v4" />
+  {:else if name === 'block-clock'}
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 7.5V12l3 2" />
+  {:else if name === 'block-music'}
+    <path d="M9 18V6l11-2v12" />
+    <circle cx="6.5" cy="18" r="2.5" />
+    <circle cx="17.5" cy="16" r="2.5" />
+  {:else if name === 'block-page'}
+    <path d="M6 3h8l4 4v14H6z" />
+    <path d="M14 3v4h4" />
+  {:else if name === 'block-nest'}
+    <rect x="3" y="3" width="18" height="18" rx="2" />
+    <rect x="8" y="8" width="8" height="8" rx="1" />
+  {:else if name === 'block-embed'}
+    <path d="M8 7l-5 5 5 5M16 7l5 5-5 5" />
+  {:else if name.startsWith?.('block-')}
+    <rect x="4" y="4" width="16" height="16" rx="2" />
   {/if}
 </svg>
 {/if}

@@ -12,6 +12,7 @@
   import CropEditor from '../components/CropEditor.svelte';
   import { fitControls } from '../utils/controlsOverflow.js';
   import { readAsDataUrl } from '../utils/dataUrl.js';
+  import { phoneMenuTiles, phoneMenuSections, MORE_ACTIONS } from '../utils/phoneMenu.js';
 
   export let mode;
   export let modeLabels = {};
@@ -244,6 +245,17 @@
   function addBlock(type) {
     if (!canAddBlock(type)) return;
     dispatch("addBlock", type);
+  }
+
+  $: phoneTiles = phoneMenuTiles(availableAddBlockTypes, type => getBlockDefinition(type).label);
+  $: phoneSections = phoneMenuSections(presentControls);
+  let phoneMoreOpen = false;
+  $: if (!showMobileMenu) phoneMoreOpen = false;
+
+  // A tile closes the menu: the new block is drawn underneath it.
+  function addFromMenu(type) {
+    addBlock(type);
+    showMobileMenu = false;
   }
 
   // On the Canvas, the folder's blocks it does not show -- inside a page, or
@@ -779,10 +791,6 @@ onMount(() => {
     white-space: nowrap;
   }
 
-  .mobile-block-actions {
-    display: none;
-  }
-
   /* Matches the buttons it sits between: same height, same type, and the
      button text colour rather than the panel's. */
   .simple-columns-control {
@@ -1088,11 +1096,108 @@ onMount(() => {
       display: none;
     }
 
-    .mobile-block-actions {
+    /* The phone Menu (utils/phoneMenu.js). Everything takes the panel's own
+       button text, tinted for what stands out -- no colour of its own. */
+    .left-controls:has(.pm-tiles) {
+      width: min(calc(100vw - 16px), 360px);
+      box-sizing: border-box;
+      gap: 8px;
+    }
+    .pm-head,
+    .pm-move {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+    }
+    .pm-head :global(.file-name-field) {
+      flex: 1;
+      min-width: 0;
+    }
+    .pm-head :global(.file-name-field input) {
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .left-controls-wrapper .pm-icon {
+      width: 40px;
+      min-width: 40px;
+      height: 40px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .pm-label {
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      opacity: 0.65;
+      color: var(--left-button-text, #ffffff);
+      margin-top: 2px;
+    }
+    .pm-tiles {
       display: grid;
-      grid-template-columns: 1fr;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      width: 100%;
+    }
+    .left-controls-wrapper .pm-tile {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      min-height: 58px;
+      padding: 6px 2px;
+      font-size: 0.78rem;
+      min-width: 0;
+    }
+    .pm-tile span {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .pm-folder {
+      display: flex;
+      flex-direction: column;
       gap: 3px;
       width: 100%;
+    }
+    .pm-move span {
+      flex: 1;
+      color: var(--left-button-text, #ffffff);
+      font-size: 0.92rem;
+    }
+    .left-controls-wrapper .pm-more {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .pm-more::after {
+      content: '▾';
+      font-size: 0.7rem;
+      opacity: 0.7;
+      transition: transform 0.15s ease;
+    }
+    .pm-more.active::after {
+      transform: rotate(180deg);
+    }
+    .pm-more-list {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      width: 100%;
+    }
+    .pm-more-list :global(button) {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-width: 0;
+      padding: 5px 4px;
     }
 
     .simple-columns-control {
@@ -1292,6 +1397,9 @@ onMount(() => {
         </div>
       {/if}
     </div>
+    {#if compactUI}
+      {@render phoneMenu()}
+    {:else}
     {#each barControls as id (id)}
       {@render overflowControl(id)}
     {/each}
@@ -1317,12 +1425,7 @@ onMount(() => {
       </div>
     {/if}
 
-    <div class="mobile-block-actions">
-      {#each addBlockDefinitions as blockDef}
-        <button on:click={() => addBlock(blockDef.type)}>{blockDef.icon} {blockDef.label}</button>
-      {/each}
-      {@render fromThisFolder()}
-    </div>
+    {/if}
 
     <input
       type="file"
@@ -1333,6 +1436,50 @@ onMount(() => {
     />
   </div>
 </div>
+
+{#snippet phoneMenu()}
+  <!-- A phone: the agreed short menu (utils/phoneMenu.js, asked 2026-12-23).
+       A computer keeps the long buttons above. -->
+  {#each phoneSections as section (section)}
+    {#if section === 'history'}
+      <div class="pm-head">
+        <button class="pm-icon" on:click={() => dispatch('undo')} aria-label="Undo" title="Undo"><ControlIcon name="undo" size={18} /></button>
+        <button class="pm-icon" on:click={() => dispatch('redo')} aria-label="Redo" title="Redo"><ControlIcon name="redo" size={18} /></button>
+        {@render overflowControl('fileName')}
+      </div>
+    {:else if section === 'add'}
+      <div class="pm-label">Add</div>
+      <div class="pm-tiles">
+        {#each phoneTiles as tile (tile.type)}
+          <button class="pm-tile" on:click={() => addFromMenu(tile.type)}>
+            <ControlIcon name={`block-${tile.type}`} size={20} />
+            <span>{tile.label}</span>
+          </button>
+        {/each}
+      </div>
+      {#if offCanvas.length}
+        <div class="pm-folder">{@render fromThisFolder()}</div>
+      {/if}
+    {:else if section === 'background'}
+      {@render overflowControl('bg')}
+    {:else if section === 'move'}
+      <div class="pm-move">
+        <span>Move the block</span>
+        <button class="pm-icon" on:click={moveTowardsTop} disabled={!focusedBlockId} aria-label="Move block up" title="Move block up"><ControlIcon name="up" size={18} /></button>
+        <button class="pm-icon" on:click={moveTowardsBottom} disabled={!focusedBlockId} aria-label="Move block down" title="Move block down"><ControlIcon name="down" size={18} /></button>
+      </div>
+    {:else if section === 'more'}
+      <button class="pm-more" class:active={phoneMoreOpen} aria-expanded={phoneMoreOpen} on:click={() => (phoneMoreOpen = !phoneMoreOpen)}>More</button>
+      {#if phoneMoreOpen}
+        <div class="pm-more-list">
+          {#each MORE_ACTIONS as id (id)}
+            {@render overflowControl(id)}
+          {/each}
+        </div>
+      {/if}
+    {/if}
+  {/each}
+{/snippet}
 
 {#snippet overflowControl(id)}
   {#if id === 'moveBlock'}
@@ -1396,7 +1543,7 @@ onMount(() => {
           class:active={bgPanelOpen}
           on:click={() => (bgPanelOpen = !bgPanelOpen)}
         >
-          Bg
+          {compactUI ? 'Background' : 'Bg'}
         </button>
         {#if bgPanelOpen}
           <div class="bg-panel">
