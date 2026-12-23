@@ -56,11 +56,16 @@ export const AUDIO_ACCEPT_ATTRIBUTE = [
  * through isSupportedAudioFile, so a file that is not audio is dropped exactly
  * as it was before. The attribute was never the thing keeping them out.
  *
- * A desktop browser keeps the list, where it filters by extension, gets it
- * right, and saves scrolling past documents.
+ * A computer is asked for everything too, since 2026-12-23 ("not forcing
+ * the amount or kind of files that we can add before it goes in the app").
+ * KDE's picker on the Linux app filtered ~/Music while still listing it --
+ * hiding its .lrc files as they arrived -- and only about 606 of 2,129 tracks
+ * could be selected before it stuck. The list cost more than the scrolling
+ * past documents it saved. AUDIO_ACCEPT_ATTRIBUTE stays for anything that
+ * wants to filter on purpose.
  */
-export function audioAcceptFor({ native = false } = {}) {
-  return native ? undefined : AUDIO_ACCEPT_ATTRIBUTE;
+export function audioAcceptFor() {
+  return undefined;
 }
 
 export async function readAudioTags(file) {

@@ -7,11 +7,13 @@ import {
   isSupportedAudioFile
 } from '../src/utils/audioTags.js';
 
-test('a desktop browser gets the list, where extensions filter correctly', () => {
-  const accept = audioAcceptFor({ native: false });
-  assert.equal(accept, AUDIO_ACCEPT_ATTRIBUTE);
-  assert.match(accept, /audio\/\*/);
-  assert.match(accept, /\.flac/);
+// Changed 2026-12-23, asked: "not forcing the amount or kind of files that we
+// can add before it goes in the app". On the Linux app KDE's picker, filtering
+// ~/Music (2,129 tracks among .lrc files) while it listed it, let only about
+// 606 be selected and then stuck. The picker shows everything; the app sorts
+// out the music after (isSupportedAudioFile), as on the phone.
+test('a computer\'s picker is not told which files to show either -- the app sorts them after', () => {
+  assert.equal(audioAcceptFor({ native: false }), undefined);
 });
 
 // Android hands `accept` to the file provider as a MIME filter, and anything it
@@ -20,8 +22,8 @@ test('a phone is asked for everything, so nothing is greyed out', () => {
   assert.equal(audioAcceptFor({ native: true }), undefined);
 });
 
-test('called with nothing, it assumes a browser', () => {
-  assert.equal(audioAcceptFor(), AUDIO_ACCEPT_ATTRIBUTE);
+test('called with nothing, it does not filter', () => {
+  assert.equal(audioAcceptFor(), undefined);
 });
 
 // Asking for everything is only safe because the filter after selection is the
