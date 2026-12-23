@@ -828,13 +828,8 @@
   /* The scrollbar shows only while scrolling, as everywhere (app.css,
      utils/idleScrollbar.js), and is a third of the app's usual width (asked
      2026-11-11, "around half or third width"); the page is balanced by what
-     it measures, so it stays centred. The standard properties app.css sets on everything make Chrome, and the
-     Android app's web view, ignore the width below; off here, it takes. The
-     colours below are the same theme variables, so the fading still works. */
-  .page-mode {
-    scrollbar-width: auto;
-    scrollbar-color: auto;
-  }
+     it measures, so it stays centred. Chromium takes the width below since
+     app.css gives it no standard scrollbar properties (2026-12-23). */
   .page-mode::-webkit-scrollbar {
     width: 4px;
   }

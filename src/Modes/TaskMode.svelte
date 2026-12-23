@@ -549,8 +549,13 @@
     color: var(--text, var(--mode-text-color, inherit));
     --sb-track: transparent;
     --sb-thumb: var(--text, var(--mode-text-color, rgba(255,255,255,.18)));
-    scrollbar-width: thin;
-    scrollbar-color: var(--sb-thumb, rgba(255,255,255,.18)) transparent;
+  }
+  /* Firefox only: Chromium draws its own bar when given these (app.css). */
+  @supports not selector(::-webkit-scrollbar) {
+    .task-body {
+      scrollbar-width: thin;
+      scrollbar-color: var(--sb-thumb, rgba(255,255,255,.18)) transparent;
+    }
   }
   .task-body::-webkit-scrollbar { width: 5px; }
   .task-body::-webkit-scrollbar-thumb {

@@ -434,7 +434,6 @@
     gap: 8px;
     overflow-x: auto;
     padding: 2px 0 6px;
-    scrollbar-width: thin;
   }
 
   .shelf-chip {

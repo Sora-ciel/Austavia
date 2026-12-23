@@ -154,8 +154,13 @@
   .year {
     overflow-x: auto;
     padding-bottom: 6px;
-    /* Its scrollbar in the writing's colour, as the panel's is. */
-    scrollbar-color: var(--sb-thumb) transparent;
+  }
+  /* Its scrollbar in the writing's colour, as the panel's is -- for Firefox;
+     Chromium takes app.css's -webkit- rules (2026-12-23). */
+  @supports not selector(::-webkit-scrollbar) {
+    .year {
+      scrollbar-color: var(--sb-thumb) transparent;
+    }
   }
 
   .year-grid {

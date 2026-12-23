@@ -133,8 +133,17 @@ textarea::placeholder {
    inside one being scrolled does not inherit its 1. */
 * {
   --sb-alpha: 0;
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--sb-thumb, rgba(255, 255, 255, 0.4)) calc(var(--sb-alpha) * 100%), transparent) var(--sb-track, transparent);
+}
+/* The standard properties only where the -webkit- ones below are not known
+   (Firefox). Chromium knows both and, given the standard ones, draws its own
+   bar instead of ours -- on Linux with a highlight under the pointer, which
+   is how the Electron app's scrollbars looked unlike the rest of the app
+   (asked 2026-12-23, "the same style as the other version of the app"). */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--sb-thumb, rgba(255, 255, 255, 0.4)) calc(var(--sb-alpha) * 100%), transparent) var(--sb-track, transparent);
+  }
 }
 *::-webkit-scrollbar {
   width: 10px;
