@@ -166,6 +166,7 @@
   // a list now: 'main' is what it has always shown, 'advanced' replaces it with
   // the settings that are set once and lived with.
   let settingsPage = 'main';
+  $: currentThemeName = themes.find(theme => theme.id === selectedThemeId)?.name || '';
   let hasMounted = false;
   let resizeHandler;
   let outsideClickHandler;
@@ -500,6 +501,25 @@
     font-size: 0.9rem;
     text-align: left;
     cursor: pointer;
+  }
+  .set-theme {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .set-theme::after {
+    content: '›';
+    opacity: 0.6;
+    font-size: 1.1rem;
+    margin-left: -4px;
+  }
+  .set-value {
+    margin-left: auto;
+    opacity: 0.65;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .set-row:hover,
   .set-folder:hover,
@@ -949,6 +969,15 @@
             <p class="empty-state">Sync is not set up in this build.</p>
           {/if}
         </section>
+      {:else if settingsPage === 'themes'}
+        <SettingsPageHead title="Themes" on:back={() => (settingsPage = 'main')} />
+        <StylePresetPage
+          {themes}
+          {selectedThemeId}
+          compact
+          on:selectTheme={handleThemeSelect}
+          on:create={openAdvancedCssPage}
+        />
       {:else if settingsPage === 'help'}
         <SettingsPageHead title="Help" on:back={() => (settingsPage = 'main')} />
         <section class="set-section">
@@ -1009,13 +1038,12 @@
 
         <section class="set-section">
           <h4 class="set-title">Look</h4>
-          <StylePresetPage
-            {themes}
-            {selectedThemeId}
-            row
-            on:selectTheme={handleThemeSelect}
-            on:create={openAdvancedCssPage}
-          />
+          <!-- One row, the whole list a page of its own: with every theme
+               here, Settings scrolled sideways or got long (2026-12-23). -->
+          <button class="set-row set-theme" type="button" on:click={() => (settingsPage = 'themes')}>
+            <span>Theme</span>
+            <span class="set-value">{currentThemeName}</span>
+          </button>
           <div class="set-inline">
             <span>Blocks match theme</span>
             <button

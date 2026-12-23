@@ -4,10 +4,12 @@
   export let themes = [];
   export let selectedThemeId = 'default-dark';
   /**
-   * One row that scrolls sideways, the way Settings shows the themes since
-   * 2026-12-23 (less to scroll), with a + at its end to make one (`create`).
+   * Small samples, the name only, wrapping onto lines, with a + at the end
+   * to make one (`create`): Settings' Themes page since 2026-12-23. Not one
+   * sideways row on the main page: with every theme there, scrolling sideways
+   * was "even worse than scrolling vertically" (Sora, same day).
    */
-  export let row = false;
+  export let compact = false;
 
   const dispatch = createEventDispatcher();
 
@@ -46,25 +48,17 @@
     flex-direction: column;
     gap: 7px;
   }
-  /* One row, sideways (Settings, 2026-12-23): each theme a small sample. */
-  .preset-grid.row {
-    flex-direction: row;
-    overflow-x: auto;
-    overflow-y: hidden;
-    padding: 3px 2px 6px;
-    scroll-snap-type: x proximity;
+  /* Settings (2026-12-23): small samples wrapping onto lines. */
+  .preset-grid.compact {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 6px;
   }
-  .preset-grid.row .preset-card {
-    flex: 0 0 104px;
-    width: 104px;
-    scroll-snap-align: start;
-  }
-  .preset-grid.row .preview-body-row {
-    min-height: 22px;
+  .preset-grid.compact .preview-body-row {
+    display: none;
   }
   .preset-new {
-    flex: 0 0 44px;
-    align-self: stretch;
+    min-height: 32px;
     border-radius: 10px;
     border: 1px dashed color-mix(in srgb, currentColor 45%, transparent);
     background: transparent;
@@ -170,11 +164,11 @@
   }
 </style>
 
-<div class="preset-grid" class:row>
+<div class="preset-grid" class:compact>
   {#each themes as theme, index (theme.id)}
     <!-- The see-through family is listed last and together; a label where it
          starts makes the two groups findable at a glance. -->
-    {#if !row && theme.family === 'see-through' && themes[index - 1]?.family !== 'see-through'}
+    {#if !compact && theme.family === 'see-through' && themes[index - 1]?.family !== 'see-through'}
       <div class="family-label">See-through</div>
     {/if}
     <button
@@ -197,7 +191,7 @@
       </div>
     </button>
   {/each}
-  {#if row}
+  {#if compact}
     <button type="button" class="preset-new" aria-label="Make a theme of your own" title="Make a theme of your own" on:click={() => dispatch('create')}>+</button>
   {/if}
 </div>
