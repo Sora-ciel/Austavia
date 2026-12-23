@@ -1111,13 +1111,25 @@ onMount(() => {
       gap: 6px;
       width: 100%;
     }
-    .pm-head :global(.file-name-field) {
-      flex: 1;
-      min-width: 0;
-    }
-    .pm-head :global(.file-name-field input) {
+    .left-controls-wrapper .pm-name {
       width: 100%;
       box-sizing: border-box;
+      field-sizing: content;
+      min-height: 40px;
+      resize: none;
+      overflow: hidden;
+      padding: 8px 10px;
+      font: inherit;
+      font-size: 0.98rem;
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+      color: var(--left-button-text, #ffffff);
+      background: color-mix(in srgb, var(--left-button-text, #ffffff) 8%, transparent);
+      border: 1px solid color-mix(in srgb, var(--left-button-text, #ffffff) 22%, transparent);
+      border-radius: 8px;
+    }
+    .left-controls-wrapper .pm-name::placeholder {
+      color: color-mix(in srgb, var(--left-button-text, #ffffff) 55%, transparent);
     }
     .left-controls-wrapper .pm-icon {
       width: 40px;
@@ -1447,8 +1459,21 @@ onMount(() => {
       <div class="pm-head">
         <button class="pm-icon" on:click={() => dispatch('undo')} aria-label="Undo" title="Undo"><ControlIcon name="undo" size={18} /></button>
         <button class="pm-icon" on:click={() => dispatch('redo')} aria-label="Redo" title="Redo"><ControlIcon name="redo" size={18} /></button>
-        {@render overflowControl('fileName')}
       </div>
+      <!-- The folder's name on a line of its own, wrapping, so a long one is
+           seen whole, in the panel's own writing (asked 2026-12-23). Enter
+           keeps it, as in the field on a computer. -->
+      <textarea
+        class="pm-name"
+        rows="1"
+        value={nameDraft}
+        placeholder="Folder name"
+        aria-label="Folder name"
+        on:focus={() => (editingName = true)}
+        on:input={(event) => (nameDraft = event.currentTarget.value.replace(/\n/g, ''))}
+        on:keydown={onNameKey}
+        on:blur={commitName}
+      ></textarea>
     {:else if section === 'add'}
       <div class="pm-label">Add</div>
       <div class="pm-tiles">
