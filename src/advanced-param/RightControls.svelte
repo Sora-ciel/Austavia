@@ -430,9 +430,10 @@
       gap: 10px;
     }
 
-    /* The first page and the themes, a little under half the screen (asked
-       2026-12-23): the app stays in sight beside them, so a theme or a
-       folder is seen as it is picked. The other pages keep the width. */
+    /* Themes, a little under half the screen (asked 2026-12-23): the app
+       stays in sight beside them, so a theme is seen as it is picked. The
+       first page was tried this narrow too and every line wrapped (same
+       day): it and the other pages keep the width. */
     .dropdown-content.narrow {
       width: min(46vw, 360px);
     }
@@ -507,11 +508,14 @@
     text-align: left;
     cursor: pointer;
   }
+  /* Looks like what it is, a button that opens the themes. */
   .set-theme {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 10px;
+    border: 1px solid color-mix(in srgb, var(--right-text-color, #fff) 30%, transparent);
+    background: color-mix(in srgb, var(--right-text-color, #fff) 8%, transparent);
   }
   .set-theme::after {
     content: '›';
@@ -544,7 +548,7 @@
     list-style: none;
     display: flex;
     flex-direction: column;
-    gap: 0;
+    gap: 5px;
   }
   .set-folders li {
     display: flex;
@@ -552,16 +556,15 @@
     gap: 2px;
     border-radius: 8px;
   }
-  /* A line between folders, so each reads as its own (asked 2026-12-23). */
-  .set-folders li + li {
-    border-top: 1px solid color-mix(in srgb, var(--right-text-color, #fff) 16%, transparent);
-  }
-  .set-folders li.current + li,
-  .set-folders li.current {
-    border-top-color: transparent;
+  /* Each folder a tile of its own, a gap between them (asked 2026-12-23:
+     "make each folders easier to separate" -- a hairline was not enough). */
+  .set-folders li {
+    background: color-mix(in srgb, var(--right-text-color, #fff) 7%, transparent);
+    border: 1px solid color-mix(in srgb, var(--right-text-color, #fff) 14%, transparent);
   }
   .set-folders li.current {
-    background: color-mix(in srgb, var(--right-text-color, #fff) 12%, transparent);
+    background: color-mix(in srgb, var(--right-text-color, #fff) 18%, transparent);
+    border-color: color-mix(in srgb, var(--right-text-color, #fff) 40%, transparent);
   }
   .set-folders li.current .set-folder {
     font-weight: 600;
@@ -838,7 +841,7 @@
   <details bind:open={isOpen}>
     <summary><ControlIcon name="settings" /><span class="summary-label">Settings</span></summary>
 
-    <div class="dropdown-content" class:narrow={settingsPage === 'main' || settingsPage === 'themes'}>
+    <div class="dropdown-content" class:narrow={settingsPage === 'themes'}>
       <div class="controls-scroll">
       {#if settingsPage === 'advanced'}
         <AdvancedSettingsPage
