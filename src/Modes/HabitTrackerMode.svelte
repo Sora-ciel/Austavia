@@ -1061,7 +1061,7 @@
             <!-- svelte-ignore a11y-click-events-have-key-events -->
             <!-- svelte-ignore a11y-no-static-element-interactions -->
             <div class="habit-menu-backdrop" on:pointerdown|stopPropagation={() => (menuFor = null)}></div>
-            <div class="habit-menu" role="menu">
+            <div class="habit-menu" data-popup role="menu">
               <div class="habit-menu-name">{habit.name}</div>
               <button
                 type="button"

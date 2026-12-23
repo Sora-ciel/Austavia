@@ -1319,7 +1319,7 @@ onMount(() => {
         {#if showModeLadder}
           <!-- On a phone with the bar at the bottom, a sheet of every mode
                rising from it, an icon and a name each (stage b). -->
-          <div class="mode-ladder mode-sheet" bind:this={modeMenuRef} role="listbox">
+          <div class="mode-ladder mode-sheet" data-popup bind:this={modeMenuRef} role="listbox">
             {#each modeOptions as option}
               <button
                 class:active={option.id === mode}
@@ -1350,6 +1350,7 @@ onMount(() => {
   <!-- Controls -->
   <div
     class="left-controls {showMobileMenu ? 'show' : ''}"
+    data-popup={compactUI ? '' : undefined}
     class:bg-panel-open={hasModeBackground && bgPanelOpen}
     bind:this={menuRef}
   >
@@ -1364,7 +1365,7 @@ onMount(() => {
         {modeLabels?.[mode] ?? mode}
       </button>
       {#if showModeLadder}
-        <div class="mode-ladder" bind:this={modeMenuDesktopRef} role="listbox">
+        <div class="mode-ladder" data-popup bind:this={modeMenuDesktopRef} role="listbox">
           {#each modeOptions as option}
             <button
               class:active={option.id === mode}
@@ -1390,7 +1391,7 @@ onMount(() => {
         Add block
       </button>
       {#if showAddBlockMenu}
-        <div class="add-block-list" bind:this={addBlockMenuDesktopRef} role="listbox">
+        <div class="add-block-list" data-popup bind:this={addBlockMenuDesktopRef} role="listbox">
           {#each addBlockDefinitions as blockDef}
             <button on:click={() => addBlock(blockDef.type)}>{blockDef.icon} {blockDef.label}</button>
           {/each}
@@ -1417,7 +1418,7 @@ onMount(() => {
           <ControlIcon name="menu" /> More
         </button>
         {#if moreOpen}
-          <div class="lc-more-menu">
+          <div class="lc-more-menu" data-popup>
             {#each layout.menu as id (id)}
               {@render overflowControl(id)}
             {/each}
@@ -1547,7 +1548,7 @@ onMount(() => {
           {compactUI ? 'Background' : 'Bg'}
         </button>
         {#if bgPanelOpen}
-          <div class="bg-panel">
+          <div class="bg-panel" data-popup>
             <div class="bg-panel-row">
               <label class="bg-file-btn">
                 {bgImage ? 'Change image' : 'Choose image'}

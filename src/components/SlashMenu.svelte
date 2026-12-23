@@ -80,6 +80,7 @@
 
 <div
   class="slash-menu"
+  data-popup
   role="listbox"
   aria-label="Blocks"
   bind:this={menuEl}

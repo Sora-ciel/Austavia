@@ -66,7 +66,7 @@
 <!-- svelte-ignore a11y-click-events-have-key-events -->
 <!-- svelte-ignore a11y-no-static-element-interactions -->
 <div class="goal-backdrop" on:pointerdown|stopPropagation={() => dispatch('close')}></div>
-<div class="goal-editor" role="dialog" aria-label="Objective" style="left: {left}px; top: {top}px; width: {WIDTH}px;">
+<div class="goal-editor" data-popup role="dialog" aria-label="Objective" style="left: {left}px; top: {top}px; width: {WIDTH}px;">
   {#if taskLabel}<div class="goal-editor-task">{taskLabel}</div>{/if}
 
   <div class="goal-kinds" role="radiogroup" aria-label="Kind of objective">

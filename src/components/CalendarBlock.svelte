@@ -716,11 +716,11 @@
     <!-- svelte-ignore a11y-no-static-element-interactions -->
     <div slot="title" class="cal-page-title" on:keydown={editorKey}>{@render titleField()}</div>
     <!-- svelte-ignore a11y-no-static-element-interactions -->
-    <div class="cal-editor as-page" on:keydown={editorKey}>{@render fields()}</div>
+    <div class="cal-editor as-page" data-popup on:keydown={editorKey}>{@render fields()}</div>
   </PhonePage>
 {:else if editingEvent}
   <!-- svelte-ignore a11y-no-static-element-interactions -->
-  <div class="cal-editor" use:portal style="left: {editorPos.x}px; top: {editorPos.y}px;" on:keydown={editorKey}>
+  <div class="cal-editor" data-popup use:portal style="left: {editorPos.x}px; top: {editorPos.y}px;" on:keydown={editorKey}>
     {@render titleField()}
     {@render fields()}
   </div>

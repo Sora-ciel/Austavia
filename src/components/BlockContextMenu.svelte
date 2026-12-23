@@ -62,7 +62,7 @@
 </script>
 
 <!-- svelte-ignore a11y-no-static-element-interactions -->
-<div class="ctx-menu" bind:this={menuEl} style="left:{left}px; top:{top}px;">
+<div class="ctx-menu" data-popup bind:this={menuEl} style="left:{left}px; top:{top}px;">
   {#if colorEdit}
     <div class="ctx-colors">
       <!-- svelte-ignore a11y-click-events-have-key-events -->

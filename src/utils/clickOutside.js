@@ -39,6 +39,8 @@ export function clickOutside(node, options = {}) {
   // while the tab isn't compositing, which would leave the popup permanently
   // disarmed in a background window.
   const armTimer = setTimeout(arm, 0);
+  // A pop-up, for the tap that only closes pop-ups (utils/popupTap.js).
+  node.setAttribute?.('data-popup', '');
   window.addEventListener('pointerdown', handle, true);
   window.addEventListener('keydown', handleKey);
 

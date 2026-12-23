@@ -850,7 +850,7 @@
   <details bind:open={isOpen}>
     <summary><ControlIcon name="settings" /><span class="summary-label">Settings</span></summary>
 
-    <div class="dropdown-content" class:narrow={settingsPage === 'themes'} class:fit={settingsPage === 'main'}>
+    <div class="dropdown-content" data-popup class:narrow={settingsPage === 'themes'} class:fit={settingsPage === 'main'}>
       <div class="controls-scroll">
       {#if settingsPage === 'advanced'}
         <AdvancedSettingsPage

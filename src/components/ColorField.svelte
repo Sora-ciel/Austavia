@@ -89,7 +89,7 @@
 ></button>
 
 {#if open}
-  <div class="cp-popover" bind:this={popEl} use:portal style="left:{px}px; top:{py}px;">
+  <div class="cp-popover" data-popup bind:this={popEl} use:portal style="left:{px}px; top:{py}px;">
     <ColorPicker {value} on:input={onInput} on:change={onChange} />
   </div>
 {/if}

@@ -2,6 +2,7 @@ import { mount } from 'svelte'
 import './app.css'
 import { installIdleScrollbars } from './utils/idleScrollbar.js'
 import { installTouchScrollbar } from './utils/touchScrollbar.js'
+import { installPopupTapGuard } from './utils/popupTap.js'
 import { installKeyboardCaret } from './utils/keyboardCaret.js'
 import { installScrollFrames } from './utils/scrollFrames.js'
 import { runningAsLinuxApp } from './utils/linuxApp.js'
@@ -10,6 +11,9 @@ import { runningAsLinuxApp } from './utils/linuxApp.js'
 installIdleScrollbars()
 // On a touch screen, one scrollbar that can be held, never too short to.
 installTouchScrollbar()
+// A tap outside an open pop-up only closes it -- before anything else hears
+// the press, so it knows a pop-up was open before one closes on it.
+installPopupTapGuard()
 // On a phone, putting the keyboard away takes the caret with it.
 installKeyboardCaret()
 // Every scroll timed, for "Copy diagnostics" (utils/scrollFrames.js).
