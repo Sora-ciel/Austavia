@@ -72,13 +72,6 @@ both side by side, then the switch, old data kept until it has proven itself.
 3. **Newcomer pages, later** ("when we have nothing else to do or when I
    think about it"): pages of examples, and maybe a seasonal page -- the
    community's page, shown one day each month.
-4. **Pictures offline** on 0.8.703-b1: checked on the phone over USB the
-   same day. Every cloud picture had its copy kept (62); offline after a
-   restart all 12 on screen showed from the copies ("this time it worked").
-   What was left -- a picture looked for before its copy existed kept its
-   link until a restart -- fixed in 0c8e5fc.
-## Sora, 2026-12-19, later
-
 ## Bloat, measured 2026-11-21
 
 Asked: "check if our app is bloated ... if we reuse things but have them in
