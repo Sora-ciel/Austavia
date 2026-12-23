@@ -306,11 +306,10 @@
   }
 
 
+  // Settings stays open: themes are tried one after another, and closing
+  // after each meant opening it again to try the next (asked 2026-12-23).
   function handleThemeSelect(event) {
     dispatch("selectTheme", event.detail);
-    if (!pc) {
-      isOpen = false;
-    }
   }
 
   function openAdvancedCssPage() {
@@ -324,10 +323,6 @@
 
 
 <style>
-
-  /* Remove list bullets and extra padding/margin */
-.controls-scroll ul,
-
 
   .right-controls summary {
     all: unset; /* remove browser default styles */
