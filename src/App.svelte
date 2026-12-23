@@ -63,6 +63,7 @@
   import { releasesWhenPaused, RELEASE_AFTER_MS } from './utils/audioRelease.js';
   import { holdsInlinePictures, dataPicturesIn, withPictureSources } from './utils/pictureRefs.js';
   import { storePicture, cleanUpPictures, keepCloudPictures } from './utils/pictureStore.js';
+  import { NOTICE_EVENT } from './utils/savePicture.js';
   import { noteScrolls, putScrollsBack } from './utils/scrollKeep.js';
   import { calendarEventsOf, withFolder, remindersFor, readIndex, writeIndex } from './utils/calendarReminders.js';
   import { remindersAvailable, setCalendarReminders } from './utils/calendarReminderBridge.js';
@@ -4908,6 +4909,15 @@
     clearTimeout(screenshotNoteTimer);
     screenshotNoteTimer = setTimeout(() => { screenshotNote = ''; }, 2200);
   }
+
+  // Other saves say how they went in the same short note: Save image
+  // ("Saved to Downloads" on the phone -- asked 2026-12-23, "else you don't
+  // know it did"); utils/savePicture.js says it on the window.
+  onMount(() => {
+    const said = event => { if (event?.detail) noteScreenshot(String(event.detail)); };
+    window.addEventListener(NOTICE_EVENT, said);
+    return () => window.removeEventListener(NOTICE_EVENT, said);
+  });
 
   /**
    * The button.

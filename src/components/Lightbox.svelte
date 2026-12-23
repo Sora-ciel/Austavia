@@ -1,5 +1,5 @@
 <script>
-  import { savePicture } from '../utils/savePicture.js';
+  import { savePicture, announceSaved } from '../utils/savePicture.js';
   import { pictureUrl, pictureUrls } from '../utils/pictureStore.js';
   import { onMount, onDestroy, createEventDispatcher } from 'svelte';
   import BlockContextMenu from './BlockContextMenu.svelte';
@@ -314,7 +314,7 @@
       const inDesktopApp = typeof window !== 'undefined' && !!(window.__TAURI_INTERNALS__ || window.__TAURI__);
       if (inDesktopApp || isNativeAndroid()) {
         // Into Downloads, as a screenshot and Save image are (2026-12-19).
-        await deliverFile(blob, name, { title: name, toDownloads: true });
+        announceSaved(await deliverFile(blob, name, { title: name, toDownloads: true }));
         return;
       }
 

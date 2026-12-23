@@ -18,6 +18,32 @@ import { pictureBlob } from './pictureStore.js';
 import { getPictureBlob } from '../storage.js';
 import { isWebPicture } from './webPictures.js';
 
+/**
+ * What the short note says once a picture is saved -- asked 2026-12-23: "have
+ * it say it saved and downloaded on Downloads for Androids as a pop-up to
+ * inform, cause else you don't know it did." '' when the system already
+ * shows something (the share sheet). The note is the screenshot's own
+ * (App.svelte noteScreenshot), told through NOTICE_EVENT.
+ */
+export function savedMessage(how) {
+  if (how === 'saved') return 'Saved to Downloads';
+  if (how === 'downloaded') return 'Picture downloaded';
+  if (how === 'failed') return 'Could not save the picture';
+  return '';
+}
+
+/** Said on the window for App.svelte to show as its short note. */
+export const NOTICE_EVENT = 'austavia:notice';
+
+/** Says how a save went, in the short note (for a save that is not savePicture's). */
+export function announceSaved(how) {
+  announce(savedMessage(how));
+}
+
+function announce(message) {
+  if (message && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(NOTICE_EVENT, { detail: message }));
+}
+
 /** Which to save: a website's picture from our copy when it has one; anything else as itself. */
 export function sourceToSave({ src = '', copy = '' } = {}) {
   return copy || src || '';
@@ -41,10 +67,17 @@ async function bytesOf(source) {
 
 /** Saves the picture (or video) to the device. Returns how: 'downloaded', 'saved' or 'shared'. */
 export async function savePicture({ src = '', copy = '', isVideo = false } = {}) {
-  const source = sourceToSave({ src, copy });
-  if (!source) throw new Error('There is no picture to save.');
-  const blob = await bytesOf(source);
-  if (!blob) throw new Error('The picture could not be read.');
-  const name = fileNameForMedia({ url: src, contentType: blob.type, fallbackBase: isVideo ? 'austavia-video' : 'austavia-image', isVideo });
-  return deliverFile(blob, name, { title: name, toDownloads: true });
+  try {
+    const source = sourceToSave({ src, copy });
+    if (!source) throw new Error('There is no picture to save.');
+    const blob = await bytesOf(source);
+    if (!blob) throw new Error('The picture could not be read.');
+    const name = fileNameForMedia({ url: src, contentType: blob.type, fallbackBase: isVideo ? 'austavia-video' : 'austavia-image', isVideo });
+    const how = await deliverFile(blob, name, { title: name, toDownloads: true });
+    announce(savedMessage(how));
+    return how;
+  } catch (error) {
+    announce(savedMessage('failed'));
+    throw error;
+  }
 }

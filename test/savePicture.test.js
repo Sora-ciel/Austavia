@@ -19,3 +19,21 @@ test('any other picture is saved as itself', () => {
   assert.equal(sourceToSave({ src: 'austavia-picture:abc' }), 'austavia-picture:abc');
   assert.equal(sourceToSave({ src: '' }), '');
 });
+
+// Asked 2026-12-23: "have it say it saved and downloaded on Downloads for
+// Androids as a pop-up to inform, cause else you don't know it did." The same
+// short note a screenshot shows, so a save is never silent.
+import { savedMessage } from '../src/utils/savePicture.js';
+
+test('on the phone, a saved picture says it went to Downloads', () => {
+  assert.equal(savedMessage('saved'), 'Saved to Downloads');
+});
+
+test('on a computer it says it was downloaded', () => {
+  assert.equal(savedMessage('downloaded'), 'Picture downloaded');
+});
+
+test('the share sheet speaks for itself, and a failure is said too', () => {
+  assert.equal(savedMessage('shared'), '');
+  assert.equal(savedMessage('failed'), 'Could not save the picture');
+});
