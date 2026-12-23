@@ -120,3 +120,30 @@ test('with the bar at the top, the slide goes down from it, starting on the bar 
   assert.equal(inBarBand(-10, { top: 700, bottom: 756 }, 'bottom'), false);
   assert.equal(inBarBand(680, { top: 700, bottom: 756 }, 'bottom'), true, 'just over a bar at the bottom');
 });
+
+// Asked 2026-12-23: "make it so that the buttons in the controls don't make
+// the sliding motions [come to] naught for changing modes. I found that if you
+// start for example from the music player and then slide up, it doesn't show
+// the mode changes. And also add a bit of space for the sliding moves above
+// the bar, because I feel like it's slightly not enough for phone -- like a
+// tad bit."
+import { touchIsTheBars, BAR_BAND_SHARE } from '../src/utils/controlsLayout.js';
+
+const touchOn = (...classes) => ({ closest: selector => (classes.some(c => selector.split(',').map(x => x.trim()).includes(c)) ? {} : null) });
+
+test('a slide that starts on the music player in the bar changes modes', () => {
+  assert.equal(touchIsTheBars(touchOn('.mini-player')), true);
+});
+
+test('a slide that starts in something opened from the bar is that thing\'s', () => {
+  assert.equal(touchIsTheBars(touchOn('.player-panel')), false, 'the open player, with its timeline');
+  assert.equal(touchIsTheBars(touchOn('.left-controls')), false, 'the open Menu');
+  assert.equal(touchIsTheBars(touchOn('.mode-ladder')), false, 'the list of modes');
+});
+
+test('the room above the bar to start a slide in is a little more than half the bar', () => {
+  assert.equal(BAR_BAND_SHARE, 0.75);
+  const bar = { top: 700, bottom: 756 };
+  assert.equal(inBarBand(700 - 40, bar, 'bottom'), true, '40px above a 56px bar');
+  assert.equal(inBarBand(700 - 45, bar, 'bottom'), false);
+});

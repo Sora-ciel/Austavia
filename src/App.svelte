@@ -6,7 +6,7 @@
   import { folderCard, pageCover } from './utils/folderDirectory.js';
   import { splitDrop } from './utils/dropKinds.js';
   import { droppedFileName, typeForDroppedFile, dropPoint, dropEffectFor } from './utils/fileDrops.js';
-  import { readLayout, writeLayout, offeredModes, stripLayout, stripPick, gestureStart, inBarBand, isPhoneShape } from './utils/controlsLayout.js';
+  import { readLayout, writeLayout, offeredModes, stripLayout, stripPick, gestureStart, inBarBand, touchIsTheBars, isPhoneShape } from './utils/controlsLayout.js';
   import ModeIcon from './components/ModeIcon.svelte';
   import ControlsLayoutPage from './advanced-param/ControlsLayoutPage.svelte';
   import { playableAudio } from './utils/mp4Faststart.js';
@@ -4223,10 +4223,8 @@
   let stripIndex = null; // the mode under the finger, null over the middle space
   let sheetPick = null;
 
-  // What opens from the bar -- Settings, Menu, the mode list, the timer's and
-  // the player's panels -- is not the bar: a finger in them never starts a
-  // gesture (asked 2026-11-10, after the sheet opened from inside Settings).
-  const OPENED_FROM_BAR = '.dropdown-content, .left-controls, .mode-ladder, .add-block-list, .timer-panel, .player-panel, .mini-player, [role="dialog"]';
+  // What opens from the bar is not the bar; its own buttons, the music player
+  // included, are (utils/controlsLayout.js touchIsTheBars, 2026-12-23).
 
   // Which touches are the bar's: one that starts on the bar, or in a band
   // half the bar's height above it (asked 2026-11-10:
@@ -4262,7 +4260,7 @@
   function barTouchStart(event) {
     cancelBarGesture();
     if (event.touches?.length !== 1 || !onPhone || keyboardOpen) return;
-    if (event.target.closest?.(OPENED_FROM_BAR)) return;
+    if (!touchIsTheBars(event.target)) return;
     // A field in the bar is for typing in, not sliding from.
     if (controlsRef?.contains(event.target) && event.target.closest?.('input, textarea')) return;
     const touch = event.touches[0];
@@ -9299,8 +9297,12 @@ ${failures.length} could not be uploaded: ${failures.map(f => f.fileName).join('
   on:resize={rememberShape}
   on:orientationchange={rememberShape}
   on:keydown={modeShortcut}
-  on:touchstart|passive={barTouchStart}
+  on:touchstart|capture|passive={barTouchStart}
 />
+<!-- Heard before the page (capture): a task row keeps its touches to itself
+     for its hold-to-move, and a slide starting on one in the band above the
+     bar never reached it (seen 2026-12-23, "slightly not enough [room] for
+     phone"). Nothing is taken until the finger slides up from the band. -->
 
 {#if sizing}
   <PictureSizeBar value={sizing.share} on:input={event => sizePictures(event.detail)} on:done={finishSizing} />

@@ -210,12 +210,32 @@ export function gestureStart(dx, dy, { min = 12, toward = 'up' } = {}) {
  * hard to move in canvas mode" -- the top of a mode is where blocks are
  * picked up, and the band took those touches.
  */
+/** How tall the band above a bar at the bottom is, as a share of the bar: three
+ * quarters since 2026-12-23 ("slightly not enough for phone, like a tad bit"),
+ * half before. */
+export const BAR_BAND_SHARE = 0.75;
+
 export function inBarBand(y, bar, at = 'bottom') {
   if (!bar) return false;
   if (y >= bar.top && y <= bar.bottom) return true;
   if (at === 'top') return false;
-  const band = (bar.bottom - bar.top) / 2;
+  const band = (bar.bottom - bar.top) * BAR_BAND_SHARE;
   return y < bar.top && y >= bar.top - band;
+}
+
+/**
+ * What opens from the bar -- Settings, the Menu, the mode list, the timer's and
+ * the player's panels, a dialog -- is not the bar: a finger in them never
+ * starts a slide (asked 2026-11-10, after the sheet opened from inside
+ * Settings). The bar's own buttons are the bar's: the music player in it was
+ * listed here too, so a slide starting on it changed nothing (reported
+ * 2026-12-23). App.svelte barTouchStart asks.
+ */
+export const NOT_THE_BAR = '.dropdown-content, .left-controls, .mode-ladder, .add-block-list, .timer-panel, .player-panel, [role="dialog"]';
+
+/** Whether a touch that began on `target` may start a slide of the bar. */
+export function touchIsTheBars(target) {
+  return !target?.closest?.(NOT_THE_BAR);
 }
 
 /**
