@@ -12,6 +12,8 @@
 
   export let channel = 'production';
   export let label = '';
+  /** Said beside the version when there is nothing newer: how things stand (settingsStatus.js). */
+  export let note = '';
 
   const current = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
   const platform = updatePlatform({
@@ -29,6 +31,7 @@
 
 <div class="update-line">
   <span class="update-version">Austavia {label || current}</span>
+  <span class="update-dot" aria-hidden="true">·</span>
   {#if latest}
     <span class="update-new">{latest} is out</span>
     {#if action.kind === 'download'}
@@ -43,7 +46,7 @@
       <button class="update-get" type="button" on:click={() => location.reload()}>Load {latest}</button>
     {/if}
   {:else}
-    <span class="update-same">Up to date</span>
+    <span class="update-same">{note || 'Up to date'}</span>
   {/if}
 </div>
 
@@ -57,6 +60,9 @@
   }
   .update-version {
     font-weight: 600;
+  }
+  .update-dot {
+    opacity: 0.5;
   }
   .update-same,
   .update-new {

@@ -62,6 +62,23 @@
     folderMenu = { x: event.clientX, y: event.clientY, name };
   }
 
+  // The line at the top of Settings: the version, then how the sync stands
+  // (utils/settingsStatus.js) -- a full storage first.
+  $: storageState = storageUsage ? describeStorageUsage(storageUsage).state : 'ok';
+  $: statusNote = settingsStatus({
+    syncReady: firebaseReady,
+    signedIn: Boolean(authUser),
+    autoSync: autoSyncEnabled,
+    syncing: uploadInProgress || downloadInProgress,
+    storageWarning: storageState === 'full' ? 'Storage full' : storageState === 'nearly' ? 'Storage nearly full' : ''
+  });
+
+  // The ⋯ beside a folder opens the same menu, under the button.
+  function openFolderMenuFrom(event, name) {
+    const box = event.currentTarget.getBoundingClientRect();
+    folderMenu = { x: box.right - 160, y: box.bottom + 4, name };
+  }
+
   function folderHoldStart(event, name) {
     if (event.pointerType === 'mouse') return;
     heldFolder = name;
@@ -95,6 +112,8 @@
   // Payment pages go to the system browser on the desktop app; see the file.
   import { openPaymentLink } from '../utils/externalLinks.js';
   import UpdateLine from '../components/UpdateLine.svelte';
+  import SettingsPageHead from '../components/SettingsPageHead.svelte';
+  import { settingsStatus } from '../utils/settingsStatus.js';
   import { subscriptionView } from '../utils/subscriptionStatus.js';
 
   // Sync writes down what it decided; this is where you read it. There is no
@@ -307,11 +326,6 @@
 
   /* Remove list bullets and extra padding/margin */
 .controls-scroll ul,
-.controls-scroll li {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
 
 
   .right-controls summary {
@@ -397,8 +411,10 @@
     top: var(--popup-top, calc(var(--controls-height, 56px) + 8px));
     right: 8px;
     bottom: var(--popup-bottom, auto);
-    width: min(56vw, 240px);
-    max-width: 92vw;
+    /* The whole width on a phone (2026-12-23): rows wrap less, so less to
+       scroll. A wider screen keeps the narrow panel. */
+    width: min(calc(100vw - 16px), 360px);
+    max-width: calc(100vw - 16px);
     max-height: calc(100dvh - var(--controls-height, 56px) - 16px);
     background: var(--app-popup-bg, var(--right-panel-bg, #222222));
     /* What this pop-up sits on, for what is drawn inside it -- a checkbox's
@@ -418,92 +434,19 @@
       gap: 10px;
     }
 
-    .tab-section { gap: 7px; }
 
-    /* The narrow drawer would otherwise wrap these headings onto two lines. */
-    .tab-section h4 {
-      font-size: 0.72rem;
-      letter-spacing: 0.04em;
-    }
 
 }
 
-  .controls-scroll ul {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
 
-  .controls-scroll li {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-  }
 
-  .controls-scroll li button {
-    flex: 1 1 auto;
-    padding: 6px 10px;
-    background: var(--right-button-bg, #333333);
-    color: var(--right-button-text, #ffffff);
-    border: 1px solid var(--right-border-color, #444444);
-    border-radius: 6px;
-    cursor: pointer;
-    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
-  }
 
-  .controls-scroll li button:last-child {
-    flex: 0 0 auto;
-    padding: 6px 8px;
-  }
 
-  .create-theme-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 8px 12px;
-    border-radius: 6px;
-    background: var(--right-button-bg, #333333);
-    color: var(--right-button-text, #ffffff);
-    border: 1px solid var(--right-border-color, #444444);
-    cursor: pointer;
-    font-size: 0.82rem;
-    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
-    margin-bottom: 10px;
-  }
 
-  .toggle-label {
-    margin: 0 0 6px;
-    font-size: 0.78rem;
-    opacity: 0.8;
-  }
 
-  .toggle-row {
-    display: flex;
-    gap: 6px;
-    margin-bottom: 10px;
-  }
 
-  .toggle-half {
-    flex: 1;
-    justify-content: center;
-    margin-bottom: 0;
-    font-size: 0.76rem;
-    padding: 7px 8px;
-  }
 
-  .starter-buttons {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .starter-buttons .create-theme-btn {
-    margin-bottom: 0;
-  }
 
-  .create-theme-btn.active-toggle {
-    background: color-mix(in srgb, var(--right-button-text, #ffffff) 22%, transparent);
-    border-color: var(--right-button-text, #ffffff);
-  }
 
   /* The two colours swap -- the writing's becomes the fill, the panel's the
      writing -- and the panel's at full opacity, so a see-through theme keeps
@@ -513,24 +456,154 @@
     font-size: 0.85em;
   }
 
-  .create-theme-btn:hover {
-    background: var(--right-button-text, #ffffff);
-    color: var(--right-panel-solid, var(--right-panel-bg, #222222));
-  }
 
-  .tab-section {
+
+  /* ── Settings, from what gets used (2026-12-23) ─────────────────────
+     Rows ~40px rather than tall buttons, text only, in the panel's own
+     colours; a section is a small title and its rows. */
+  .set-section {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 2px;
   }
-
-  .tab-section h4 {
-    margin: 0;
-    font-size: 0.85rem;
+  .set-title {
+    margin: 0 0 4px;
+    font-size: 0.7rem;
+    font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    opacity: 0.85;
+    opacity: 0.6;
   }
+  .set-status {
+    display: block;
+    width: 100%;
+    padding: 2px 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+  }
+  .set-row,
+  .set-folder {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 40px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--right-text-color, inherit);
+    font: inherit;
+    font-size: 0.9rem;
+    text-align: left;
+    cursor: pointer;
+  }
+  .set-row:hover,
+  .set-folder:hover,
+  .set-more:hover {
+    background: color-mix(in srgb, var(--right-text-color, #fff) 10%, transparent);
+  }
+  .set-row:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .set-row.quiet {
+    opacity: 0.7;
+  }
+  .set-folders {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .set-folders li {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    border-radius: 8px;
+  }
+  .set-folders li.current {
+    background: color-mix(in srgb, var(--right-text-color, #fff) 12%, transparent);
+  }
+  .set-folders li.current .set-folder {
+    font-weight: 600;
+  }
+  .set-folder {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .set-more {
+    flex: 0 0 36px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--right-text-color, inherit);
+    opacity: 0.75;
+    cursor: pointer;
+  }
+  .set-inline {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-height: 40px;
+    padding: 0 2px;
+    font-size: 0.85rem;
+  }
+  .set-inline > span {
+    flex: 1 1 auto;
+  }
+  .set-chip {
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--right-text-color, #fff) 30%, transparent);
+    background: transparent;
+    color: var(--right-text-color, inherit);
+    font: inherit;
+    font-size: 0.78rem;
+    cursor: pointer;
+  }
+  .set-chip.on {
+    background: color-mix(in srgb, var(--right-text-color, #fff) 20%, transparent);
+    border-color: var(--right-text-color, #fff);
+  }
+  .set-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 6px;
+    padding-top: 4px;
+    border-top: 1px solid color-mix(in srgb, var(--right-text-color, #fff) 15%, transparent);
+    font-size: 0.85rem;
+  }
+  .set-links button {
+    padding: 8px 2px;
+    border: none;
+    background: transparent;
+    color: var(--right-text-color, inherit);
+    font: inherit;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .set-links span {
+    opacity: 0.4;
+  }
+
 
 
   .empty-state {
@@ -745,93 +818,22 @@
           on:forgetSnapshot
           on:back={() => (settingsPage = 'main')}
         />
-      {:else}
-        <!-- The version, and a newer one if there is (asked 2026-12-17/19). -->
-        <div class="tab-section">
-          <UpdateLine {channel} label={versionLabel} />
-        </div>
-
-        <div class="tab-section">
-          <h4>⚙️ Advanced</h4>
-          <button
-            class="create-theme-btn"
-            type="button"
-            on:click={() => {
-              settingsPage = 'advanced';
-              dispatch('advancedOpened');
-            }}
-          >
-            Advanced settings ›
-          </button>
-        </div>
-
-        <div class="tab-section">
-          <h4>📂 Saved Files</h4>
-          <button class="create-theme-btn" type="button" on:click={handleCreateNewFile}>
-            ➕ New File
-          </button>
-          <!-- The starter folders together, closer than the rest (asked
-               2026-11-22: "less space ... between newcomer folder and study
-               planner"). -->
-          <div class="starter-buttons">
-            <button class="create-theme-btn" type="button" title="The guide to Austavia, page by page" on:click={() => { openNewcomerPages(); if (!pc) isOpen = false; }}>
-              📖 Newcomer pages
-            </button>
-            <button class="create-theme-btn" type="button" title="A planner for study or work, ready to use" on:click={() => { openStarterFolder('planner'); if (!pc) isOpen = false; }}>
-              🗂 Study &amp; work planner
-            </button>
-          </div>
-          {#if savedList.length}
-            <ul>
-              {#each savedList as name}
-                <li>
-                  <!-- A folder with no name rendered as an invisible, unlabelled
-                       row: nothing to read and nothing obvious to click, so the
-                       one folder you might actually want to remove was the one
-                       you could not see. -->
-                  <button
-                    on:click={(event) => folderClicked(event, name)}
-                    on:contextmenu={(event) => openFolderMenu(event, name)}
-                    on:pointerdown={(event) => folderHoldStart(event, name)}
-                    on:pointermove={(event) => folderPress.move({ x: event.clientX, y: event.clientY })}
-                    on:pointerup={folderHoldEnd}
-                    on:pointercancel={() => folderPress.cancel()}
-                  >{name || '(unnamed folder)'}</button>
-                  <button title="Move to the bin" on:click={() => deleteSave(name)}>🗑</button>
-                </li>
-              {/each}
-            </ul>
-          {:else}
-            <p class="empty-state">No saved scenes yet.</p>
-          {/if}
-          <button class="create-theme-btn" type="button" on:click={openBin}>
-            🗑 Bin{binCount ? ` (${binCount})` : ''}
-          </button>
-          {#if folderMenu}
-            <BlockContextMenu
-              x={folderMenu.x}
-              y={folderMenu.y}
-              items={[{ id: 'duplicate', label: 'Duplicate' }, { id: 'delete', label: 'Delete' }]}
-              on:action={folderMenuAction}
-              on:close={() => (folderMenu = null)}
-            />
-          {/if}
-        </div>
-
-        {#if firebaseReady}
-          <div class="tab-section">
-            <h4>☁️ Cloud</h4>
+      {:else if settingsPage === 'account'}
+        <!-- Account: what the Cloud section held, used rarely (2026-12-23). -->
+        <SettingsPageHead title="Account" on:back={() => (settingsPage = 'main')} />
+        <section class="set-section">
+          {#if firebaseReady}
             {#if authUser}
-              <button class="create-theme-btn" type="button" on:click={uploadNow} disabled={uploadInProgress}>
-                {uploadInProgress ? "⏳ Uploading..." : "⤴ Upload to Cloud"}
+              <button class="set-row" type="button" on:click={uploadNow} disabled={uploadInProgress}>
+                {uploadInProgress ? "Uploading…" : "Upload now"}
               </button>
-              <button class="create-theme-btn" type="button" on:click={toggleAutoSync}>
-                {autoSyncEnabled ? "🟢 Auto Sync: ON" : "⚪ Auto Sync: OFF"}
+              <button class="set-row" type="button" on:click={toggleAutoSync}>
+                {autoSyncEnabled ? "Sync automatically: on" : "Sync automatically: off"}
               </button>
-              <button class="create-theme-btn" type="button" on:click={downloadNow} disabled={downloadInProgress}>
-                {downloadInProgress ? "⏳ Downloading..." : "⤵ Download from Cloud"}
+              <button class="set-row" type="button" on:click={downloadNow} disabled={downloadInProgress}>
+                {downloadInProgress ? "Downloading…" : "Download now"}
               </button>
-              <button class="create-theme-btn" type="button" on:click={signOut}>🚪 Sign Out</button>
+              <button class="set-row" type="button" on:click={signOut}>Sign out</button>
               <p class="empty-state">Signed in as {authUser.displayName || authUser.email || authUser.uid}</p>
 
               <!-- The plan comes before the storage bar on purpose: what you
@@ -898,17 +900,17 @@
               <!-- Last in the section and quieter than the rest, so it is found
                    by someone looking for it rather than by a stray tap. What it
                    deletes is said in the confirmation that follows. -->
-              <button class="create-theme-btn delete-account-btn" type="button" on:click={() => dispatch('deleteAccount')}>
+              <button class="set-row delete-account-btn" type="button" on:click={() => dispatch('deleteAccount')}>
                 Delete my account
               </button>
             {:else}
-              <button class="create-theme-btn" type="button" on:click={signIn}>🔐 Sign in Google</button>
+              <button class="set-row" type="button" on:click={signIn}>Sign in with Google</button>
             {/if}
 
-            <button class="create-theme-btn" type="button" on:click={copyDiagnostics}>
-              {diagnosticsCopied ? "Copied — paste it in a message" : "🩺 Copy diagnostics"}
+            <button class="set-row" type="button" on:click={copyDiagnostics}>
+              {diagnosticsCopied ? "Copied — paste it in a message" : "Copy diagnostics"}
             </button>
-            <button class="create-theme-btn" type="button" on:click={() => (showSyncLog = !showSyncLog)}>
+            <button class="set-row" type="button" on:click={() => (showSyncLog = !showSyncLog)}>
               {showSyncLog ? '▾' : '▸'} Sync log ({syncLogEntries.length})
             </button>
             {#if showSyncLog}
@@ -943,42 +945,105 @@
                 {/if}
               </div>
             {/if}
-          </div>
-        {/if}
+          {:else}
+            <p class="empty-state">Sync is not set up in this build.</p>
+          {/if}
+        </section>
+      {:else if settingsPage === 'help'}
+        <SettingsPageHead title="Help" on:back={() => (settingsPage = 'main')} />
+        <section class="set-section">
+          <button class="set-row" type="button" title="The guide to Austavia, page by page" on:click={() => { openNewcomerPages(); if (!pc) isOpen = false; }}>Newcomer pages</button>
+          <button class="set-row" type="button" title="A planner for study or work, ready to use" on:click={() => { openStarterFolder('planner'); if (!pc) isOpen = false; }}>Study &amp; work planner</button>
+        </section>
+      {:else}
+        <!-- Settings, from what gets used (asked 2026-12-23, design in
+             docs/superpowers/specs/2026-12-23-settings-and-phone-menu-design.md):
+             the folders first, the look next, the rare one tap away. Text only,
+             no emoji: what is drawn is in the panel's own text colour. -->
+        <button class="set-status" type="button" on:click={() => (settingsPage = 'account')}>
+          <UpdateLine {channel} label={versionLabel} note={statusNote} />
+        </button>
 
-        <div class="tab-section">
-          <h4>🧩 Style Presets</h4>
-          <button class="create-theme-btn" type="button" on:click={openAdvancedCssPage}>
-            ✨ Create custom theme
-          </button>
-          <p class="toggle-label">🎨 Blocks match theme</p>
-          <div class="toggle-row">
-            <button
-              class="create-theme-btn toggle-half"
-              class:active-toggle={blocksFollowTheme}
-              type="button"
-              title="Recolor this folder's blocks to match the theme. Syncs with the folder."
-              on:click={() => dispatch('toggleBlocksFollowTheme')}
-            >
-              This folder{blocksFollowTheme ? ' ✓' : ''}
-            </button>
-            <button
-              class="create-theme-btn toggle-half"
-              class:active-toggle={blocksFollowThemeAll}
-              type="button"
-              title="Apply to every folder on this device. Overrides the per-folder switch."
-              on:click={() => dispatch('toggleBlocksFollowThemeAll')}
-            >
-              All folders{blocksFollowThemeAll ? ' ✓' : ''}
-            </button>
-          </div>
+        <section class="set-section">
+          <h4 class="set-title">Folders</h4>
+          {#if savedList.length}
+            <ul class="set-folders">
+              {#each savedList as name}
+                <li class:current={name === currentSaveName}>
+                  <!-- A folder with no name rendered as an invisible, unlabelled
+                       row: nothing to read and nothing obvious to click, so the
+                       one folder you might actually want to remove was the one
+                       you could not see. -->
+                  <button
+                    class="set-folder"
+                    on:click={(event) => folderClicked(event, name)}
+                    on:contextmenu={(event) => openFolderMenu(event, name)}
+                    on:pointerdown={(event) => folderHoldStart(event, name)}
+                    on:pointermove={(event) => folderPress.move({ x: event.clientX, y: event.clientY })}
+                    on:pointerup={folderHoldEnd}
+                    on:pointercancel={() => folderPress.cancel()}
+                  >{name || '(unnamed folder)'}</button>
+                  <!-- The folder's menu, where Move to the Bin is: the bin icon
+                       on every row went (2026-12-23). -->
+                  <button class="set-more" type="button" aria-label={`More for ${name || 'this folder'}`} on:click={(event) => openFolderMenuFrom(event, name)}>
+                    <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="4" cy="10" r="1.6" fill="currentColor"/><circle cx="10" cy="10" r="1.6" fill="currentColor"/><circle cx="16" cy="10" r="1.6" fill="currentColor"/></svg>
+                  </button>
+                </li>
+              {/each}
+            </ul>
+          {:else}
+            <p class="empty-state">No folders yet.</p>
+          {/if}
+          <button class="set-row" type="button" on:click={handleCreateNewFile}>+ New folder</button>
+          <button class="set-row quiet" type="button" on:click={openBin}>Bin{binCount ? ` (${binCount})` : ''}</button>
+          {#if folderMenu}
+            <BlockContextMenu
+              x={folderMenu.x}
+              y={folderMenu.y}
+              items={[{ id: 'duplicate', label: 'Duplicate' }, { id: 'delete', label: 'Move to the Bin' }]}
+              on:action={folderMenuAction}
+              on:close={() => (folderMenu = null)}
+            />
+          {/if}
+        </section>
+
+        <section class="set-section">
+          <h4 class="set-title">Look</h4>
           <StylePresetPage
             {themes}
             {selectedThemeId}
+            row
             on:selectTheme={handleThemeSelect}
+            on:create={openAdvancedCssPage}
           />
-        </div>
+          <div class="set-inline">
+            <span>Blocks match theme</span>
+            <button
+              class="set-chip"
+              class:on={blocksFollowTheme}
+              type="button"
+              title="Recolor this folder's blocks to match the theme. Syncs with the folder."
+              aria-pressed={blocksFollowTheme}
+              on:click={() => dispatch('toggleBlocksFollowTheme')}
+            >This folder</button>
+            <button
+              class="set-chip"
+              class:on={blocksFollowThemeAll}
+              type="button"
+              title="Apply to every folder on this device. Overrides the per-folder switch."
+              aria-pressed={blocksFollowThemeAll}
+              on:click={() => dispatch('toggleBlocksFollowThemeAll')}
+            >All folders</button>
+          </div>
+        </section>
 
+        <nav class="set-links" aria-label="More settings">
+          <button type="button" on:click={() => (settingsPage = 'account')}>Account</button>
+          <span aria-hidden="true">·</span>
+          <button type="button" on:click={() => { settingsPage = 'advanced'; dispatch('advancedOpened'); }}>Advanced settings</button>
+          <span aria-hidden="true">·</span>
+          <button type="button" on:click={() => (settingsPage = 'help')}>Help</button>
+        </nav>
       {/if}
       </div>
     </div>

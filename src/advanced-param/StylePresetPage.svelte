@@ -3,6 +3,11 @@
 
   export let themes = [];
   export let selectedThemeId = 'default-dark';
+  /**
+   * One row that scrolls sideways, the way Settings shows the themes since
+   * 2026-12-23 (less to scroll), with a + at its end to make one (`create`).
+   */
+  export let row = false;
 
   const dispatch = createEventDispatcher();
 
@@ -40,6 +45,32 @@
     display: flex;
     flex-direction: column;
     gap: 7px;
+  }
+  /* One row, sideways (Settings, 2026-12-23): each theme a small sample. */
+  .preset-grid.row {
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 3px 2px 6px;
+    scroll-snap-type: x proximity;
+  }
+  .preset-grid.row .preset-card {
+    flex: 0 0 104px;
+    width: 104px;
+    scroll-snap-align: start;
+  }
+  .preset-grid.row .preview-body-row {
+    min-height: 22px;
+  }
+  .preset-new {
+    flex: 0 0 44px;
+    align-self: stretch;
+    border-radius: 10px;
+    border: 1px dashed color-mix(in srgb, currentColor 45%, transparent);
+    background: transparent;
+    color: inherit;
+    font-size: 1.3rem;
+    cursor: pointer;
   }
 
   .preset-card {
@@ -139,11 +170,11 @@
   }
 </style>
 
-<div class="preset-grid">
+<div class="preset-grid" class:row>
   {#each themes as theme, index (theme.id)}
     <!-- The see-through family is listed last and together; a label where it
          starts makes the two groups findable at a glance. -->
-    {#if theme.family === 'see-through' && themes[index - 1]?.family !== 'see-through'}
+    {#if !row && theme.family === 'see-through' && themes[index - 1]?.family !== 'see-through'}
       <div class="family-label">See-through</div>
     {/if}
     <button
@@ -166,6 +197,9 @@
       </div>
     </button>
   {/each}
+  {#if row}
+    <button type="button" class="preset-new" aria-label="Make a theme of your own" title="Make a theme of your own" on:click={() => dispatch('create')}>+</button>
+  {/if}
 </div>
 
 {#if selectedThemeId === 'custom'}
