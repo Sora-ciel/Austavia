@@ -84,6 +84,12 @@ Direction, to design with Sora before any code:
   uploading, offline and cleaning up become "is it here? if not, fetch it".
 - (Considered, heavier: a CRDT library such as Yjs/Automerge.)
 
+**How it will be worked on (Sora, 2026-12-23):** in two branches, side by
+side. The app as it is keeps getting UI/UX work, shipped on the real
+Austavia project; the new structure is built on **staging** (arial-staging),
+which from then on is for the new structure only. Not before people are more
+into the app: **a month or more from 2026-12-23**.
+
 When: **after the next full release, before more people and features pile
 onto the old sync** (Sora asked whether to do it early or after more fixes;
 early, since every fix to the old sync is thrown away and moving people's
