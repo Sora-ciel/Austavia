@@ -27,13 +27,6 @@ each off in the commit that lands it.
    when it opened (1024px or less: the tall one), unlike every other mode;
    a tablet held sideways showed the tall picture, or none, on the Canvas
    only. The likeliest cause of the tablet's own background.
-## Settings, redesigned (asked 2026-12-23)
-
-Sora: "let's restyle the settings so that they are better designed, so that
-they don't feel as clunky, especially for phone. So we are aiming for less to
-scroll, icons that will follow the colour changes, and especially advanced
-settings." Design with Sora first (what goes where, how it looks), then build.
-
 ## The Bin, the same on every device without downloading it (asked 2026-12-21)
 
 Sora: "if in the bin the folders are in the cloud still, then we can sync at
@@ -1067,6 +1060,8 @@ list below with what was observed.
 
 | Shipped | What to look for |
 | --- | --- |
+| next | **Settings, redesigned** (2026-12-23, staging b6): one short page -- a status line (version, sync; tapping it opens Account), Folders with a ⋯ menu each (Rename, Duplicate, Move to the Bin), + New folder, Bin, the themes in one sideways row with +, Blocks match theme, then Account · Advanced settings · Help. Check on the phone: nothing to scroll on the main page, every folder action still reachable from ⋯, sign in/out and sync under Account, Advanced settings as plain rows. |
+| next | **The Menu on a phone** (2026-12-23, staging b6): undo and redo at the top beside the folder's name; Add as tiles, four a row; Background; Move the block (greyed until a block is focused); More opens Export, Import, Clear. A tile adds the block and closes the menu. A computer keeps its long buttons. |
 | next | **Text size** (Settings > Advanced, 2026-12-23): dragging a slider moves only the number beside it; the size changes when it is let go, with no jump. The number is a field: type 120 (or 120%) and Enter -- applied, the slider follows; past 70-160 it is brought within. |
 | next | **Sliding between modes on the phone** (2026-12-23): a slide that starts on the music player in the bar now changes modes; the room above the bar to start a slide is three quarters of the bar (was half), and works over a task row too (the bar now hears touches before the page). Check that a tap on the music player still opens it, and that scrolling a list near the bottom still scrolls. |
 | staging 0.8.703-b7 (APK on Sora's phone, and .deb, 2026-12-19) | b6 plus: songs with damaged frames go on to the next, shuffle once through the pool, Copy To Do / Done as Markdown. The day of ordinary use before the full release runs on this one. |
