@@ -22,13 +22,14 @@
     return sanitizeRichText(looksLikeHtml(value) ? value : taskMd.render(value));
   }
 
-  import { createEventDispatcher, onMount } from 'svelte';
+  import { createEventDispatcher, onMount, onDestroy } from 'svelte';
   import TipTapEditor from '../components/TipTapEditor.svelte';
   import { htmlToText as htmlToPlainText } from '../utils/htmlToText.js';
   import Lightbox from '../components/Lightbox.svelte';
   import CroppedPicture from '../components/CroppedPicture.svelte';
   import BlockContextMenu from '../components/BlockContextMenu.svelte';
   import { isPrimaryPointer } from '../utils/pointer.js';
+  import { whenTouchLifts } from '../utils/touchDragEnd.js';
   import MusicPlayer from '../components/MusicPlayer.svelte';
   import ClockAlarm from '../components/ClockAlarm.svelte';
   import { recallScroll, rememberScroll } from '../utils/scrollMemory.js';
@@ -184,7 +185,28 @@
     if (found) dragOverCardId = found;
   }
 
+  // The lift, heard on the window while a finger carries a card -- the card
+  // it started on may be rebuilt before then, and its own touchend lost with
+  // it (utils/touchDragEnd.js; asked 2026-12-23: "sometimes it just doesn't
+  // swap it stays selected"). With the card gone the browser cancels the
+  // pointer, and nothing can follow the finger after that: the card is put
+  // down where it was headed, as handleBlockTouchCancel does, or left where it
+  // was -- never left carried.
+  let stopHearingLift = null;
+  function hearLift() {
+    stopHearingLift?.();
+    stopHearingLift = whenTouchLifts(window, ({ cancelled }) => {
+      stopHearingLift = null;
+      if (!dragCardId) return;
+      endDrag(cancelled ? Boolean(dragOverCardId) : true);
+      touchHoldTriggered = false;
+    });
+  }
+  onDestroy(() => stopHearingLift?.());
+
   function endDrag(commit) {
+    stopHearingLift?.();
+    stopHearingLift = null;
     if (commit && dragCardId && dragOverCardId) {
       dispatch('swapBlocks', { aId: dragCardId, bId: dragOverCardId });
     }
@@ -241,6 +263,7 @@
     if (!touch) return;
     if (!dragCardId) {
       dragCardId = blockId;
+      hearLift();
       closeBlockMenu(); // the hold opened it; sliding means "move", not "menu"
     }
     event.preventDefault(); // don't scroll the grid while carrying a card
