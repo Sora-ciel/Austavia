@@ -21,3 +21,13 @@ test('a checkbox is drawn in the colour of the writing beside it', () => {
   const box = checkboxRules.find(rule => /appearance:\s*none/.test(rule));
   assert.match(box, /border:[^;]*currentColor/);
 });
+
+// Asked 2026-12-23: "all checkboxes i want them to follow the theme text
+// colors not be white." A browser gives a form field its own colour
+// (fieldtext, white under a dark scheme) rather than the writing's, so
+// currentColor above meant white beside brown writing until the box was told
+// to take its colour from what it sits in.
+test('a checkbox takes the colour of the writing around it, not the browser\'s field colour', () => {
+  const box = checkboxRules.find(rule => /appearance:\s*none/.test(rule));
+  assert.match(box, /(^|[;{\s])color:\s*inherit/);
+});

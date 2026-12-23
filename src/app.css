@@ -301,6 +301,10 @@ input[type="checkbox"] {
      2026-11-10: they "don't have the same color as the text on their
      outline ... and their outline could be just a bit thicker"). */
   border: 2px solid currentColor;
+  /* The writing's colour, not the browser's: a form field is given its own
+     (fieldtext, white under a dark scheme), so without this currentColor was
+     white beside any writing (asked 2026-12-23). */
+  color: inherit;
   border-radius: 4px;
   background: transparent;
   display: inline-grid;
