@@ -53,6 +53,29 @@ owed folders, fingerprinted bases, block then field merges, files split out,
 pictures inside / by reference / as links / copied back, bins, renames), and
 together they lost a picture today. Mature apps use a few ideas everywhere.
 
+**What it is for -- files first, a hub (Sora, 2026-12-23):** "I was aiming
+for, at the end, to be able to go to a file hub and search every image and
+text out of folders, and being able to add an image to other folders, and
+things etc. So basically files are kind of first, in that hub, and then
+folders basically with an inside URL use them to show them -- all media, even
+the ones in the text blocks." This was talked through long before (the memory
+note `project-content-architecture`, from versions 4 and 5, is lost -- this
+paragraph replaces it). So the redesign is the hub, not a tidy-up: items stored
+on their own with an id (media named by content), folders holding addresses of
+items, items synced one by one; search, "add to another folder", and a Bin
+the same everywhere follow from it.
+
+Already in that direction: pictures stored once per device by content
+(pictureRefs.js, 2026-11-17/25); every cloud picture kept on each device and
+web pictures copied beside their link (2026-12-19); nests hold links, not
+copies (2026-11-04); folders keep an id through renames; Single Note's search
+across folders. Not yet: in the cloud, pictures belong to a folder and a
+block (attachments/<folder>/<block>/..., uploaded again per folder, copied on
+rename, swapped between device reference and cloud link); writing lives in a
+block in one folder; the sync unit is the whole folder; no hub, no search over
+pictures, no "add to another folder"; tasks' pictures still inline; the music
+library is a store of its own.
+
 Direction, to design with Sora before any code:
 - **Each block its own record in the cloud, with its own version** --
   different blocks never collide, no folder-wide merge or conflict copy.
