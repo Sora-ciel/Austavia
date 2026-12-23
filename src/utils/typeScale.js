@@ -296,3 +296,14 @@ export function isDefault(scales) {
     pair.desktop === DEFAULT_SCALES.desktop && pair.mobile === DEFAULT_SCALES.mobile
   );
 }
+
+/**
+ * A text size typed in Advanced settings (asked 2026-12-23: "being able to
+ * write the size you are aiming for"): the number, with or without its %,
+ * kept within MIN_SCALE..MAX_SCALE; null when it is not a number.
+ */
+export function scaleFromTyped(text) {
+  const match = /^\s*(\d+(?:[.,]\d+)?)\s*%?\s*$/.exec(String(text ?? ''));
+  if (!match) return null;
+  return clampScale(Number(match[1].replace(',', '.')));
+}

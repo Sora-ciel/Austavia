@@ -28,7 +28,8 @@
     DEFAULT_SCALES,
     MIN_SCALE,
     MAX_SCALE,
-    deviceFor
+    deviceFor,
+    scaleFromTyped
   } from '../utils/typeScale.js';
 
   export let typeScales = DEFAULT_SCALES;
@@ -50,6 +51,20 @@
 
   function setScale(device, value) {
     dispatch('typeScaleChange', { device, value: Number(value) });
+  }
+
+  // While a slider is dragged, the number it shows (applied on release).
+  let drafts = {};
+  function applyScale(device, value) {
+    const { [device]: _done, ...rest } = drafts;
+    drafts = rest;
+    setScale(device, value);
+  }
+  function applyTyped(device, field) {
+    const value = scaleFromTyped(field.value);
+    if (value === null) { field.value = `${typeScales[device]}%`; return; }
+    field.value = `${value}%`;
+    applyScale(device, value);
   }
 
   function resetScales() {
@@ -147,37 +162,36 @@
       narrowing this one shows you the phone's.
     </p>
 
-    <label class="scale-row" class:live={liveDevice === 'desktop'}>
-      <span class="scale-name">Computer</span>
-      <span class="scale-slider" style="--fill: {percentAlong(typeScales.desktop)}%">
+    <!-- The size goes in when the slider is let go, or when a typed size is
+         entered -- not while dragging: the panel grows with the writing, so
+         the slider moved under the finger and the size jumped again (asked
+         2026-12-23). While dragging only the number beside it follows. -->
+    {#each [['desktop', 'Computer', 'Text size on a computer'], ['mobile', 'Phone', 'Text size on a phone']] as [device, name, label]}
+      <div class="scale-row" class:live={liveDevice === device}>
+        <span class="scale-name">{name}</span>
+        <span class="scale-slider" style="--fill: {percentAlong(drafts[device] ?? typeScales[device])}%">
+          <input
+            type="range"
+            min={MIN_SCALE}
+            max={MAX_SCALE}
+            step="1"
+            value={drafts[device] ?? typeScales[device]}
+            aria-label={label}
+            on:input={(event) => { drafts = { ...drafts, [device]: Number(event.target.value) }; }}
+            on:change={(event) => applyScale(device, event.target.value)}
+          />
+        </span>
         <input
-          type="range"
-          min={MIN_SCALE}
-          max={MAX_SCALE}
-          step="1"
-          value={typeScales.desktop}
-          aria-label="Text size on a computer"
-          on:input={(event) => setScale('desktop', event.target.value)}
+          class="scale-value"
+          inputmode="numeric"
+          aria-label={`${label}, in percent`}
+          value={`${drafts[device] ?? typeScales[device]}%`}
+          on:focus={(event) => event.target.select()}
+          on:keydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.target.blur(); } }}
+          on:change={(event) => applyTyped(device, event.target)}
         />
-      </span>
-      <span class="scale-value">{typeScales.desktop}%</span>
-    </label>
-
-    <label class="scale-row" class:live={liveDevice === 'mobile'}>
-      <span class="scale-name">Phone</span>
-      <span class="scale-slider" style="--fill: {percentAlong(typeScales.mobile)}%">
-        <input
-          type="range"
-          min={MIN_SCALE}
-          max={MAX_SCALE}
-          step="1"
-          value={typeScales.mobile}
-          aria-label="Text size on a phone"
-          on:input={(event) => setScale('mobile', event.target.value)}
-        />
-      </span>
-      <span class="scale-value">{typeScales.mobile}%</span>
-    </label>
+      </div>
+    {/each}
 
     <button
       class="create-theme-btn"
@@ -390,10 +404,18 @@
     cursor: pointer;
   }
 
+  /* A field to type the size into; looks like the number it was until used. */
   .scale-value {
-    min-width: 2.9rem;
+    width: 3.6rem;
+    min-width: 0;
+    padding: 4px 6px;
     text-align: right;
+    font: inherit;
     font-variant-numeric: tabular-nums;
+    color: inherit;
+    background: color-mix(in srgb, currentColor 8%, transparent);
+    border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+    border-radius: 6px;
   }
 
   .create-theme-btn:disabled {

@@ -34,12 +34,6 @@ they don't feel as clunky, especially for phone. So we are aiming for less to
 scroll, icons that will follow the colour changes, and especially advanced
 settings." Design with Sora first (what goes where, how it looks), then build.
 
-**Text size:** "being able to write the size you are aiming for, and that the
-size only changes when you get off of the scroll [slider] -- or else it kind
-of lags, because after going bigger it sees that your thumb or mouse is
-somewhere other and it resizes to that size again." The panel itself grows
-with the text, so the slider moves under the finger while it is dragged.
-
 ## The Bin, the same on every device without downloading it (asked 2026-12-21)
 
 Sora: "if in the bin the folders are in the cloud still, then we can sync at
@@ -1073,6 +1067,7 @@ list below with what was observed.
 
 | Shipped | What to look for |
 | --- | --- |
+| next | **Text size** (Settings > Advanced, 2026-12-23): dragging a slider moves only the number beside it; the size changes when it is let go, with no jump. The number is a field: type 120 (or 120%) and Enter -- applied, the slider follows; past 70-160 it is brought within. |
 | next | **Sliding between modes on the phone** (2026-12-23): a slide that starts on the music player in the bar now changes modes; the room above the bar to start a slide is three quarters of the bar (was half), and works over a task row too (the bar now hears touches before the page). Check that a tap on the music player still opens it, and that scrolling a list near the bottom still scrolls. |
 | staging 0.8.703-b7 (APK on Sora's phone, and .deb, 2026-12-19) | b6 plus: songs with damaged frames go on to the next, shuffle once through the pool, Copy To Do / Done as Markdown. The day of ordinary use before the full release runs on this one. |
 | next | **A song with damaged frames goes on to the next** (2026-12-19): on the phone, play NF's FEAR and Sewerperson's Treehouse to their ends -- at 4:27 and 3:11, where they used to stop, the next song starts. Cause, reproduced in the browser with Sora's file: Chrome's decoder (Android's webview too) stops on damaged frames near the end ("mpa: huffman decode overrun" at 4:27.5) with a decode error; only "ended" moved on. Sync log: "a song stopped on an error". Three songs failing in a row stop the music. **Seen on the phone, 2026-12-19: "it works, the next song plays now".** |

@@ -204,3 +204,23 @@ test('asking to change a device that does not exist changes nothing', () => {
   assert.deepEqual(withScale(pair, {}), pair);
   assert.deepEqual(withScale(pair), pair);
 });
+
+// Asked 2026-12-23: "when changing text size I'm thinking of being able to
+// write the size you are aiming for, and that the size only changes when you
+// get off of the scroll [slider] -- or else it kind of lags." The typed size.
+import { scaleFromTyped } from '../src/utils/typeScale.js';
+
+test('a typed text size is read with or without its percent sign', () => {
+  assert.equal(scaleFromTyped('125'), 125);
+  assert.equal(scaleFromTyped(' 125 % '), 125);
+});
+
+test('a typed size past the limits is brought within them', () => {
+  assert.equal(scaleFromTyped('500'), 160);
+  assert.equal(scaleFromTyped('10'), 70);
+});
+
+test('something that is not a size changes nothing', () => {
+  assert.equal(scaleFromTyped(''), null);
+  assert.equal(scaleFromTyped('big'), null);
+});
