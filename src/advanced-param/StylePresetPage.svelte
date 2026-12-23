@@ -52,18 +52,19 @@
   .preset-grid.compact {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-    gap: 6px;
+    gap: 4px;
   }
   .preset-grid.compact .preview-body-row {
     display: none;
   }
-  /* Room for a finger (asked 2026-12-23: "a bit more height"). */
+  /* Room for a finger and no more (asked 2026-12-23: taller, then "lose a
+     bit of height again ... it's just to aim for easy clicks"). */
   .preset-grid.compact .preview-header {
-    min-height: 44px;
+    min-height: 38px;
     box-sizing: border-box;
   }
   .preset-grid.compact .preset-new {
-    min-height: 44px;
+    min-height: 38px;
   }
   .preset-new {
     min-height: 32px;

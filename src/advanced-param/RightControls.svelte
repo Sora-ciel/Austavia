@@ -430,6 +430,16 @@
       gap: 10px;
     }
 
+    /* The first page and the themes, a little under half the screen (asked
+       2026-12-23): the app stays in sight beside them, so a theme or a
+       folder is seen as it is picked. The other pages keep the width. */
+    .dropdown-content.narrow {
+      width: min(46vw, 360px);
+    }
+    .dropdown-content.narrow .controls-scroll {
+      padding: 8px;
+    }
+
 
 
 }
@@ -541,6 +551,14 @@
     align-items: center;
     gap: 2px;
     border-radius: 8px;
+  }
+  /* A line between folders, so each reads as its own (asked 2026-12-23). */
+  .set-folders li + li {
+    border-top: 1px solid color-mix(in srgb, var(--right-text-color, #fff) 16%, transparent);
+  }
+  .set-folders li.current + li,
+  .set-folders li.current {
+    border-top-color: transparent;
   }
   .set-folders li.current {
     background: color-mix(in srgb, var(--right-text-color, #fff) 12%, transparent);
@@ -820,7 +838,7 @@
   <details bind:open={isOpen}>
     <summary><ControlIcon name="settings" /><span class="summary-label">Settings</span></summary>
 
-    <div class="dropdown-content">
+    <div class="dropdown-content" class:narrow={settingsPage === 'main' || settingsPage === 'themes'}>
       <div class="controls-scroll">
       {#if settingsPage === 'advanced'}
         <AdvancedSettingsPage
