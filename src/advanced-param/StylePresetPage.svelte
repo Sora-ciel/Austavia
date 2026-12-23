@@ -57,6 +57,14 @@
   .preset-grid.compact .preview-body-row {
     display: none;
   }
+  /* Room for a finger (asked 2026-12-23: "a bit more height"). */
+  .preset-grid.compact .preview-header {
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+  .preset-grid.compact .preset-new {
+    min-height: 44px;
+  }
   .preset-new {
     min-height: 32px;
     border-radius: 10px;
