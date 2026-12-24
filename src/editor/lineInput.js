@@ -5,7 +5,8 @@
  * this only carries it out, a line's settings at a time.
  */
 import { Extension, InputRule } from '@tiptap/core';
-import { TextSelection } from '@tiptap/pm/state';
+import { TextSelection, Plugin } from '@tiptap/pm/state';
+import { enterFromInput } from '../utils/phoneEnter.js';
 import { shortcutFor } from '../utils/markdownShortcuts.js';
 import { afterMarker, afterEnter, afterTab, afterBackspace, backspaceAtFold, deleteAtFold } from '../utils/lineRules.js';
 import { finder, markShortcutRule } from './inputRules.js';
@@ -189,5 +190,28 @@ export const LineInput = /* @__PURE__ */ Extension.create({
       Backspace: backspace,
       Delete: del
     };
+  },
+
+  // A phone keyboard's Enter, sent as an input rather than a key: taken from
+  // the browser, which would copy the line's writing inside the line and
+  // split its width (reported 2026-12-24), and given to the keymaps as the
+  // key it stands for (utils/phoneEnter.js), so it follows the line rules.
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        props: {
+          handleDOMEvents: {
+            beforeinput(view, event) {
+              const key = enterFromInput(event);
+              if (!key || !view.editable) return false;
+              const press = new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, shiftKey: key === 'Shift-Enter', bubbles: true, cancelable: true });
+              if (!view.someProp('handleKeyDown', handle => handle(view, press))) return false;
+              event.preventDefault();
+              return true;
+            }
+          }
+        }
+      })
+    ];
   }
 });

@@ -187,8 +187,17 @@ export function lineNodeView({ code = false } = {}) {
       },
       // The mark is the view's own: clicks on it are not the editor's, and
       // what it changes in its own elements is not somebody typing.
+      //
+      // Only the mark's changes are ignored, not everything outside the
+      // writing. A phone keyboard's Enter, carried out by the browser, copied
+      // the writing's element beside it inside the line; ignored, the copies
+      // stayed and split the line's width between them (reported 2026-12-24:
+      // "changing new line on phone in single note mode seems to just ...
+      // divide all the lines width"). That Enter is now taken before the
+      // browser acts (lineInput.js, utils/phoneEnter.js); should anything
+      // still put an element there, it is seen and drawn away.
       stopEvent: event => mark.contains(event.target),
-      ignoreMutation: mutation => mutation.type !== 'selection' && !text.contains(mutation.target)
+      ignoreMutation: mutation => mutation.type !== 'selection' && mark.contains(mutation.target)
     };
   };
 }
