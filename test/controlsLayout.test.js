@@ -141,9 +141,12 @@ test('a slide that starts in something opened from the bar is that thing\'s', ()
   assert.equal(touchIsTheBars(touchOn('.mode-ladder')), false, 'the list of modes');
 });
 
-test('the room above the bar to start a slide in is a little more than half the bar', () => {
-  assert.equal(BAR_BAND_SHARE, 0.75);
+// Asked 2026-12-24, after a day with three quarters: "put the actual height
+// of where it can start sliding back to where it was before. It's a bit too
+// high right now." Half the bar, as it was until 2026-12-23.
+test('the room above the bar to start a slide in is half the bar, as before', () => {
+  assert.equal(BAR_BAND_SHARE, 0.5);
   const bar = { top: 700, bottom: 756 };
-  assert.equal(inBarBand(700 - 40, bar, 'bottom'), true, '40px above a 56px bar');
-  assert.equal(inBarBand(700 - 45, bar, 'bottom'), false);
+  assert.equal(inBarBand(700 - 28, bar, 'bottom'), true, '28px above a 56px bar');
+  assert.equal(inBarBand(700 - 35, bar, 'bottom'), false, '35px above is the page again');
 });

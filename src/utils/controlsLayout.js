@@ -210,10 +210,11 @@ export function gestureStart(dx, dy, { min = 12, toward = 'up' } = {}) {
  * hard to move in canvas mode" -- the top of a mode is where blocks are
  * picked up, and the band took those touches.
  */
-/** How tall the band above a bar at the bottom is, as a share of the bar: three
- * quarters since 2026-12-23 ("slightly not enough for phone, like a tad bit"),
- * half before. */
-export const BAR_BAND_SHARE = 0.75;
+/** How tall the band above a bar at the bottom is, as a share of the bar: half.
+ * Three quarters was tried for a day from 2026-12-23 ("slightly not enough for
+ * phone, like a tad bit") and taken back on 2026-12-24 ("a bit too high right
+ * now"). */
+export const BAR_BAND_SHARE = 0.5;
 
 export function inBarBand(y, bar, at = 'bottom') {
   if (!bar) return false;
