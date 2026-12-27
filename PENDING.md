@@ -1688,6 +1688,13 @@ speculatively — wait for a report that says so.
 
 ## 3b. The Linux app, owed
 
+**Decided 2026-12-27: the Linux app is Electron's**, from the next full
+release on ("when we build the deb it is from the electron version every time
+now it will be from that too that we full release"). RELEASE.md, step 5. The
+first release with it must tell Linux users to sync or Export before updating:
+Electron's storage is in another folder. What follows about WebKitGTK's
+flashing is kept for the record; it no longer blocks anything.
+
 - **Pictures flash out while scrolling a Canvas full of them** (reported
   2026-12-09 on staging b17, Linux app only; the browser is smooth). The
   machine is Intel + NVIDIA on KDE, the app through XWayland. Where it stood

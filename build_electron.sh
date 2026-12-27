@@ -5,8 +5,8 @@
 #
 # --staging: "Arial Staging Chromium" (arial-staging-chromium), against the
 # arial-staging project, installed beside the Tauri staging app so the two can
-# be compared. Without it: the real app -- not used until Sora decides the
-# Linux app moves (PENDING 3b).
+# be compared. Without it: the real app, package austavia. Every .deb is built
+# here, staging and full releases alike, since 2026-12-27 (RELEASE.md, 5).
 set -euo pipefail
 cd "$(dirname "$0")"
 

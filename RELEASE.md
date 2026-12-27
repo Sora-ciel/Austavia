@@ -74,7 +74,7 @@ pre-release does can reach a real note (see the staging note in `CLAUDE.md`).
 | Version | a test build's: 0.8.661 → 0.8.662 |
 | Rules and functions | to **staging** only, if they changed |
 | The web app | staging's own site, `firebase deploy --only hosting:app --project staging` after `npm run build:staging` |
-| The apps | `./build_tauri.sh --staging`, `./build_apk.sh --staging` |
+| The apps | `./build_electron.sh --staging` (the .deb), `./build_apk.sh --staging` |
 | GitHub | `--prerelease`, title says *staging*, never `Latest` |
 | Production | **not touched** -- not its site, rules or functions |
 
@@ -290,6 +290,22 @@ socket path it opens) and `JAVA_HOME` on JDK 21. `build_apk.bat` does both.
 cd android && ./gradlew.bat assembleRelease
 npx tauri build --bundles msi,nsis
 ```
+
+**The Linux .deb is Electron's**, staging and full releases alike (decided
+2026-12-27: "when we build the deb it is from the electron version every
+time now it will be from that too that we full release"). Not
+`build_tauri.sh`, which stays the Windows app's:
+
+```bash
+./build_electron.sh            # electron/out/austavia_<version>_amd64.deb
+./build_electron.sh --staging  # electron/out-staging/arial-staging-chromium_<version>_amd64.deb
+```
+
+It is the same package, `austavia`, so it replaces the Tauri app in place --
+but Electron keeps its storage in `~/.config/Austavia`, not where WebKitGTK
+kept the Tauri app's. **What a Linux computer has not synced stays behind.**
+The first release with it says so in its notes: sign in and let it sync, or
+Export, before updating.
 
 Check the APK's metadata says the version you meant
 (`android/app/build/outputs/apk/release/output-metadata.json`), then copy all
